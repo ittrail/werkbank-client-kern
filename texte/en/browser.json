@@ -1,0 +1,13 @@
+{
+  "toLandscape": "Rotate to landscape",
+  "toPortrait": "Rotate to portrait",
+  "back": "Back",
+  "forward": "Forward",
+  "reload": "Reload",
+  "saveLink": "Save as a link in this project",
+  "linkSaved": "Saved as a link",
+  "failed": "This page can’t be loaded",
+  "refusedNoApp": "Nothing is answering at {url}. Is the app still running?",
+  "retry": "Try again",
+  "farGone": "The PC can’t be reached right now, or the app is no longer running there."
+}

@@ -1,0 +1,27 @@
+{
+  "jumpTo": "Jump to…",
+  "done": "finished",
+  "moreOnBoard": "{n} more on the board",
+  "onlyRunning": "Running only",
+  "newProject": "New project",
+  "noneRunning": "No session is running right now.",
+  "olderProjects": {
+    "one": "{n} older project",
+    "other": "{n} older projects"
+  },
+  "needsTip": {
+    "one": "{n} session needs you",
+    "other": "{n} sessions need you"
+  },
+  "runningTip": {
+    "one": "{n} session running, {working} working",
+    "other": "{n} sessions running, {working} working"
+  },
+  "expand": "Expand {name}",
+  "collapse": "Collapse {name}",
+  "showAll": "Show all {n}",
+  "showLess": "Show less",
+  "fromYou": "from you",
+  "run": "Run {command}",
+  "copyPassword": "Copy password for {name}"
+}

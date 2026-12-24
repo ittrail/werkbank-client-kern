@@ -1,0 +1,12 @@
+[bindings.swift]
+module_name = "WerkbankKern"
+ffi_module_name = "WerkbankKernFFI"
+generate_immutable_records = true
+omit_localized_error_conformance = true
+
+[bindings.kotlin]
+package_name = "at.ittrail.werkbank.kern"
+cdylib_name = "werkbank_kern"
+android = true
+generate_immutable_records = true
+kotlin_target_version = "2.2.0"

@@ -1,0 +1,27 @@
+{
+  "jumpTo": "Springe zu …",
+  "done": "ist fertig",
+  "moreOnBoard": "{n} weitere auf der Tafel",
+  "onlyRunning": "Nur laufende",
+  "newProject": "Projekt anlegen",
+  "noneRunning": "Gerade läuft keine Sitzung.",
+  "olderProjects": {
+    "one": "{n} älteres Projekt",
+    "other": "{n} ältere Projekte"
+  },
+  "needsTip": {
+    "one": "{n} Sitzung braucht dich",
+    "other": "{n} Sitzungen brauchen dich"
+  },
+  "runningTip": {
+    "one": "{n} Sitzung läuft, davon {working} bei der Arbeit",
+    "other": "{n} Sitzungen laufen, davon {working} bei der Arbeit"
+  },
+  "expand": "{name} aufklappen",
+  "collapse": "{name} zuklappen",
+  "showAll": "Alle {n} zeigen",
+  "showLess": "Weniger zeigen",
+  "fromYou": "von dir",
+  "run": "{command} starten",
+  "copyPassword": "Passwort von {name} kopieren"
+}

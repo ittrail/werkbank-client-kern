@@ -1,0 +1,26 @@
+# Prüft Abhängigkeiten: cargo deny check. Beide Apps gehen in Läden, darum nur Lizenzen ohne Pflicht zur Offenlegung.
+[graph]
+targets = ["aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android", "aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "MPL-2.0", "Zlib", "Unicode-3.0"]
+confidence-threshold = 0.9
+# Steckt nur in uniffi_bindgen, dem Werkzeug, das die Bindungen für Swift und Kotlin schreibt; in keiner App. Die LLVM-Ausnahme erlaubt mehr als Apache-2.0, nicht weniger
+exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "target-lexicon" }]
+# Die eigenen Pakete gehen nicht auf crates.io
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+# Zwei Krypto-Bibliotheken wären eine zu viel; aws-lc brächte die OpenSSL-Lizenz und einen C-Bau mit
+deny = ["aws-lc-rs", "aws-lc-sys", "openssl", "openssl-sys", "native-tls"]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

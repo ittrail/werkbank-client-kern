@@ -1,0 +1,20 @@
+{
+  "folderGone": "Den Ordner {dir} gibt es nicht mehr. Lege ihn wieder an oder starte einen neuen Agent in einem anderen Ordner.",
+  "claudeMissing": "Claude liegt nicht unter {file}. Trag am PC in den Einstellungen von Werkbank den richtigen Ort ein.",
+  "claudeFailed": "Claude lässt sich nicht starten ({file}): {why}",
+  "termFailed": "{file} lässt sich nicht starten: {why}",
+  "sessionElsewhere": "Diese Sitzung läuft noch in einem anderen Terminal. Hol sie zuerst zu Werkbank.",
+  "sessionGone": "Zu dieser Sitzung gibt es keinen Verlauf mehr.",
+  "needsYou": {
+    "one": "{n} Sitzung braucht dich",
+    "other": "{n} Sitzungen brauchen dich"
+  },
+  "notifyDone": "{project}: ist fertig",
+  "notifyWaiting": "{project}: wartet auf dich",
+  "trashMeetingYes": "In den Papierkorb",
+  "trashMeetingNo": "Behalten",
+  "recordingGone": "Diese Aufnahme gibt es nicht mehr.",
+  "nameInvalid": "Der Name darf nicht leer sein und keines dieser Zeichen enthalten: < > : \" / \\ | ? *",
+  "nameTaken": "„{name}“ gibt es schon.",
+  "renameFailed": "Umbenennen ging nicht: {why}"
+}

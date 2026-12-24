@@ -1,0 +1,37 @@
+{
+  "openProject": "Open {name}",
+  "handOver": "Hand over",
+  "more": "More for this session",
+  "gone": "This session has been hidden or its history has been deleted.",
+  "retry": "Try again",
+  "giveMeetingText": "Read the meeting notes {file}.",
+  "history": "History",
+  "historyLoading": "Reading history…",
+  "historyEmpty": "Nothing has been saved for this session yet.",
+  "older": "Earlier messages",
+  "olderLoading": "Loading…",
+  "images": {
+    "one": "with {n} image",
+    "other": "with {n} images"
+  },
+  "steps": {
+    "one": "{n} step",
+    "other": "{n} steps"
+  },
+  "startingSlow": {
+    "one": "{n} second so far. The PC is slow to start programs right now, so feel free to carry on elsewhere.",
+    "other": "{n} seconds so far. The PC is slow to start programs right now, so feel free to carry on elsewhere."
+  },
+  "externBusy": "Working in another terminal right now.",
+  "externBusyHint": "Once the session has finished, you can bring it into Werkbank.",
+  "extern": "Running in another terminal.",
+  "externHint": "You’re reading along. To carry on writing, bring the session into Werkbank.",
+  "bringHere": "Bring here",
+  "placeholder": "Carry on with…",
+  "message": "Message to {title}",
+  "asNewAgent": "As a new agent",
+  "send": "Send",
+  "wake": "Wake",
+  "farGone": "This session lives on the PC. It will appear here by itself as soon as the PC is back.",
+  "farHistory": "The history is on {name}. It will appear here as soon as that PC is back."
+}

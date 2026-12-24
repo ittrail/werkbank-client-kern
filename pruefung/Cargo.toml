@@ -1,0 +1,13 @@
+[package]
+name = "werkbank-pruefung"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Gegenprobe: der Rust-Kern gegen den echten Proxy und eine echte Werkbank aus TypeScript"
+
+[dev-dependencies]
+rustls = { version = "0.23", default-features = false, features = ["std"] }
+serde_json = "1"
+tokio = { version = "1.55", features = ["full"] }
+werkbank-leitung = { path = "../leitung", features = ["soft-key"] }

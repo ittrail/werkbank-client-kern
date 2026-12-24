@@ -1,0 +1,12 @@
+{
+  "pegRunning": {
+    "one": "{project}: {n} Sitzung läuft",
+    "other": "{project}: {n} Sitzungen laufen"
+  },
+  "pegIdle": "{project}: nichts läuft",
+  "only": "Nur {project}.",
+  "showAll": "Alle zeigen",
+  "working": "Arbeitet gerade",
+  "rest": "Alles andere",
+  "all": "Alle Sitzungen"
+}

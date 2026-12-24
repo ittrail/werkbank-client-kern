@@ -1,0 +1,13 @@
+{
+  "toLandscape": "Ins Querformat drehen",
+  "toPortrait": "Ins Hochformat drehen",
+  "back": "Zurück",
+  "forward": "Vor",
+  "reload": "Neu laden",
+  "saveLink": "Als Link im Projekt merken",
+  "linkSaved": "Als Link gemerkt",
+  "failed": "Die Seite lässt sich nicht laden",
+  "refusedNoApp": "Unter {url} antwortet nichts. Läuft die App noch?",
+  "retry": "Nochmal laden",
+  "farGone": "Der PC ist gerade nicht erreichbar, oder die App läuft dort nicht mehr."
+}

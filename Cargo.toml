@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["leitung", "kern", "pruefung", "bau/bindgen"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+# Nur im Verbund mit den Apps sinnvoll, nicht für crates.io gedacht
+publish = false
+
+[workspace.dependencies]
+tokio = { version = "1.55", features = ["rt-multi-thread", "net", "time", "sync", "io-util", "fs", "macros"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+ring = "0.17.14"
+# Ohne cargo-metadata: Das braucht nur das Werkzeug, und es brächte zehn Pakete in die Lizenzliste der Apps
+uniffi = { version = "0.33", default-features = false, features = ["macro-scaffolding"] }
+
+# Die Bibliothek steckt in beiden Apps: klein vor schnell übersetzt. Abstürze bleiben Abstürze der einen Aufgabe, darum kein panic = "abort".
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev.package."*"]
+opt-level = 1

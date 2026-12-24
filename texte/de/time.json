@@ -1,0 +1,11 @@
+{
+  "now": "jetzt",
+  "minutes": "{n} min",
+  "hours": "{n} h",
+  "yesterday": "gestern",
+  "groupToday": "Heute",
+  "groupYesterday": "Gestern",
+  "groupWeek": "Diese Woche",
+  "groupMonth": "Letzte 30 Tage",
+  "groupOlder": "Älter"
+}

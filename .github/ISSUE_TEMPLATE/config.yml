@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/ittrail/werkbank-client-kern/security/advisories/new
+    about: Please report vulnerabilities privately, not as an issue.
+  - name: Help and frequent questions
+    url: https://werkbank.ittrail.at
+    about: The website explains how to set up and use Werkbank.

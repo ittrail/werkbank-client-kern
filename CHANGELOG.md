@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0
+
+The first version, in both apps.
+
+- Pairing by QR code or link with six digits, encrypted connections through the proxy, several computers at once.
+- State of all computers with projects, sessions, histories, files, contacts and meetings, also when a computer is
+  offline.
+- Terminals that continue after an interruption without repeating or losing anything unnoticed. What did not arrive is
+  reported.
+- Tasks are submitted by the computer, which checks before pressing Enter whether Claude is asking something.
+- Text pasted into a terminal arrives as if it had been pasted at the computer. `Term.runs_at_once` says how many of
+  its lines the shell there would run at once, so that the apps can ask first.
+- Files in both directions, media, and web apps from the computer in the browser of the phone.
+- A demo with made-up data that needs no connection.

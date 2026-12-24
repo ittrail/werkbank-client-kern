@@ -1,0 +1,37 @@
+{
+  "openProject": "{name} öffnen",
+  "handOver": "Mitgeben",
+  "more": "Mehr zu dieser Sitzung",
+  "gone": "Diese Sitzung wurde ausgeblendet oder ihr Verlauf ist gelöscht.",
+  "retry": "Nochmal versuchen",
+  "giveMeetingText": "Lies das Meeting-Protokoll {file}.",
+  "history": "Verlauf",
+  "historyLoading": "Verlauf wird gelesen …",
+  "historyEmpty": "Zu dieser Sitzung ist noch nichts gespeichert.",
+  "older": "Frühere Nachrichten",
+  "olderLoading": "Lädt …",
+  "images": {
+    "one": "{n} Bild dabei",
+    "other": "{n} Bilder dabei"
+  },
+  "steps": {
+    "one": "{n} Arbeitsschritt",
+    "other": "{n} Arbeitsschritte"
+  },
+  "startingSlow": {
+    "one": "Seit {n} Sekunde. Der PC startet Programme gerade langsam, du kannst inzwischen woanders weitermachen.",
+    "other": "Seit {n} Sekunden. Der PC startet Programme gerade langsam, du kannst inzwischen woanders weitermachen."
+  },
+  "externBusy": "Arbeitet gerade in einem anderen Terminal.",
+  "externBusyHint": "Sobald die Sitzung fertig ist, kannst du sie zu Werkbank holen.",
+  "extern": "Läuft in einem anderen Terminal.",
+  "externHint": "Du liest hier mit. Zum Weiterschreiben hol die Sitzung zu Werkbank.",
+  "bringHere": "Hierher holen",
+  "placeholder": "Weiter geht’s mit …",
+  "message": "Nachricht an {title}",
+  "asNewAgent": "Als neuer Agent",
+  "send": "Abschicken",
+  "wake": "Aufwecken",
+  "farGone": "Die Sitzung liegt am PC. Sie erscheint hier von selbst, sobald er wieder da ist.",
+  "farHistory": "Der Verlauf liegt auf {name}. Er erscheint hier, sobald der PC wieder da ist."
+}

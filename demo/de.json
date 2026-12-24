@@ -1,0 +1,1197 @@
+{
+ "state": {
+  "projects": [
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Seilbahn Leitstand",
+    "root": "C:\\Projects\\seilbahn-leitstand",
+    "dirs": [],
+    "hue": 7,
+    "mark": "SL",
+    "pinned": true,
+    "hidden": false,
+    "lastActivity": -120000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "name": "Postkorb",
+    "root": "C:\\Projects\\postkorb",
+    "dirs": [],
+    "hue": 0,
+    "mark": "PK",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -240000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "name": "Filmarchiv",
+    "root": "C:\\Projects\\filmarchiv",
+    "dirs": [],
+    "hue": 6,
+    "mark": "FA",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -360000,
+    "peer": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "level": "lesen"
+   },
+   {
+    "id": "@bbbbbbbbbb~/srv/fuhrpark",
+    "name": "Fuhrpark",
+    "root": "/srv/fuhrpark",
+    "dirs": [],
+    "hue": 3,
+    "mark": "FP",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -540000,
+    "peer": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "level": "arbeiten"
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "name": "Tischlerei Moser",
+    "root": "C:\\Projects\\tischlerei-moser",
+    "dirs": [],
+    "hue": 1,
+    "mark": "TM",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -1560000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\physio-plaene",
+    "name": "Physio Pläne",
+    "root": "C:\\Projects\\physio-plaene",
+    "dirs": [],
+    "hue": 10,
+    "mark": "PP",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -4200000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\lagerwaage",
+    "name": "Lagerwaage",
+    "root": "C:\\Projects\\lagerwaage",
+    "dirs": [],
+    "hue": 5,
+    "mark": "LW",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -10800000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\wetterstation",
+    "name": "Wetterstation",
+    "root": "C:\\Projects\\wetterstation",
+    "dirs": [],
+    "hue": 6,
+    "mark": "WS",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -28800000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\rezeptbuch",
+    "name": "Rezeptbuch",
+    "root": "C:\\Projects\\rezeptbuch",
+    "dirs": [],
+    "hue": 9,
+    "mark": "RB",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -72000000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\kassa-terminal",
+    "name": "Kassa Terminal",
+    "root": "C:\\Projects\\kassa-terminal",
+    "dirs": [],
+    "hue": 11,
+    "mark": "KT",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -93600000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@aaaaaaaaaa~c:\\projects\\weinkeller",
+    "name": "Weinkeller",
+    "root": "C:\\Projects\\weinkeller",
+    "dirs": [],
+    "hue": 9,
+    "mark": "WK",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -111600000,
+    "peer": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "level": "lesen",
+    "offline": true
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\vereinsheft",
+    "name": "Vereinsheft",
+    "root": "C:\\Projects\\vereinsheft",
+    "dirs": [],
+    "hue": 8,
+    "mark": "VH",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -172800000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\brunnenpegel",
+    "name": "Brunnenpegel",
+    "root": "C:\\Projects\\brunnenpegel",
+    "dirs": [],
+    "hue": 4,
+    "mark": "BP",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -259200000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\hausbuch",
+    "name": "Hausbuch",
+    "root": "C:\\Projects\\hausbuch",
+    "dirs": [],
+    "hue": 2,
+    "mark": "HB",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -518400000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\almkarte",
+    "name": "Almkarte",
+    "root": "C:\\Projects\\almkarte",
+    "dirs": [],
+    "hue": 3,
+    "mark": "AK",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -777600000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\fahrtenbuch",
+    "name": "Fahrtenbuch",
+    "root": "C:\\Projects\\fahrtenbuch",
+    "dirs": [],
+    "hue": 7,
+    "mark": "FB",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -3801600000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   },
+   {
+    "id": "@eeeeeeeeee~c:\\projects\\etikettendruck",
+    "name": "Etikettendruck",
+    "root": "C:\\Projects\\etikettendruck",
+    "dirs": [],
+    "hue": 0,
+    "mark": "ED",
+    "pinned": false,
+    "hidden": false,
+    "lastActivity": -6912000000,
+    "peer": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "level": "arbeiten",
+    "offline": false
+   }
+  ],
+  "sessions": [
+   {
+    "id": "@eeeeeeeeee~demo-1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand\\server",
+    "title": "Störmeldungen nach Stütze gruppieren",
+    "icon": "◐",
+    "lastPrompt": "gruppier die störmeldungen nach stütze und zeig pro stütze nur die letzte",
+    "lastActivity": -120000,
+    "createdAt": -18120000,
+    "keep": false,
+    "live": {
+     "status": "busy",
+     "where": "hier",
+     "memMB": 412,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    },
+    "ptyId": "@eeeeeeeeee~demo-pty"
+   },
+   {
+    "id": "@eeeeeeeeee~demo-8",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "cwd": "C:\\Projects\\postkorb",
+    "title": "Regeln für Absender",
+    "icon": "✳",
+    "lastPrompt": "wenn rechnung im betreff steht, in den ordner buchhaltung",
+    "lastActivity": -240000,
+    "createdAt": -18240000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "hier",
+     "memMB": 402,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    },
+    "attention": {
+     "reason": "done",
+     "at": -240000
+    },
+    "ptyId": "@eeeeeeeeee~demo-pty-8"
+   },
+   {
+    "id": "@nnnnnnnnnn~demo-31",
+    "projectId": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "cwd": "C:\\Projects\\filmarchiv",
+    "title": "Vorschaubilder aus 16-mm-Rollen",
+    "icon": "◐",
+    "lastPrompt": "nimm das erste bild nach dem startband",
+    "lastActivity": -360000,
+    "createdAt": -18360000,
+    "keep": false,
+    "live": {
+     "status": "busy",
+     "where": "hier",
+     "memMB": 0,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    },
+    "ptyId": "@nnnnnnnnnn~film-pty"
+   },
+   {
+    "id": "@bbbbbbbbbb~demo-28",
+    "projectId": "@bbbbbbbbbb~/srv/fuhrpark",
+    "cwd": "/srv/fuhrpark",
+    "title": "Fahrer den Touren zuordnen",
+    "icon": "◑",
+    "lastPrompt": "wer unter 9 stunden ruhezeit hat, darf nicht vorgeschlagen werden",
+    "lastActivity": -540000,
+    "createdAt": -18540000,
+    "keep": false,
+    "live": {
+     "status": "busy",
+     "where": "hier",
+     "memMB": 402,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    },
+    "ptyId": "@bbbbbbbbbb~demo-pty-28"
+   },
+   {
+    "id": "@eeeeeeeeee~demo-2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand\\bericht",
+    "title": "Schichtübergabe als PDF",
+    "icon": "✳",
+    "lastPrompt": "soll ich die unterschrift digital oder als feld zum ausdrucken machen?",
+    "lastActivity": -660000,
+    "createdAt": -18660000,
+    "keep": false,
+    "live": {
+     "status": "waiting",
+     "where": "hier",
+     "memMB": 388,
+     "waitingFor": "permission prompt",
+     "startedAt": -32400000,
+     "statusAt": -240000
+    },
+    "attention": {
+     "reason": "waiting",
+     "at": -660000
+    },
+    "ptyId": "@eeeeeeeeee~demo-pty-2"
+   },
+   {
+    "id": "@eeeeeeeeee~demo-12",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "cwd": "C:\\Projects\\tischlerei-moser",
+    "title": "Konfigurator für Küchenfronten",
+    "icon": "✳",
+    "lastPrompt": "die eiche schaut zu gelb aus, nimm das foto vom musterbrett",
+    "lastActivity": -1560000,
+    "createdAt": -19560000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "hier",
+     "memMB": 390,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    },
+    "ptyId": "@eeeeeeeeee~demo-pty-12"
+   },
+   {
+    "id": "@eeeeeeeeee~demo-9",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "cwd": "C:\\Projects\\postkorb",
+    "title": "Anhänge aus alten Mails holen",
+    "icon": "◑",
+    "lastPrompt": "nur pdf und nur ab 2024",
+    "lastActivity": -2400000,
+    "createdAt": -20400000,
+    "keep": false,
+    "live": {
+     "status": "shell",
+     "where": "extern",
+     "memMB": 371,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@eeeeeeeeee~demo-15",
+    "projectId": "@eeeeeeeeee~c:\\projects\\physio-plaene",
+    "cwd": "C:\\Projects\\physio-plaene",
+    "title": "Übungsvideos schneiden",
+    "icon": "◑",
+    "lastPrompt": "jede übung maximal 20 sekunden, ohne ton",
+    "lastActivity": -4200000,
+    "createdAt": -22200000,
+    "keep": false,
+    "live": {
+     "status": "busy",
+     "where": "extern",
+     "memMB": 455,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@eeeeeeeeee~demo-3",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand",
+    "title": "Windmesser anbinden",
+    "icon": "✳",
+    "lastPrompt": "der sensor liefert m/s, die anzeige braucht km/h",
+    "lastActivity": -10800000,
+    "createdAt": -28800000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "extern",
+     "memMB": 356,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@eeeeeeeeee~demo-17",
+    "projectId": "@eeeeeeeeee~c:\\projects\\lagerwaage",
+    "cwd": "C:\\Projects\\lagerwaage",
+    "title": "Waage über serielle Schnittstelle",
+    "icon": "✳",
+    "lastPrompt": "COM3 9600 8N1, sie schickt alle 200 ms",
+    "lastActivity": -10800000,
+    "createdAt": -28800000,
+    "keep": true,
+    "live": {
+     "status": "idle",
+     "where": "extern",
+     "memMB": 318,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@eeeeeeeeee~demo-13",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "cwd": "C:\\Projects\\tischlerei-moser",
+    "title": "Angebot aus Aufmaß rechnen",
+    "icon": "✳",
+    "lastPrompt": "kantenlänge mal laufmeterpreis plus beschläge",
+    "lastActivity": -18000000,
+    "createdAt": -36000000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "extern",
+     "memMB": 333,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@bbbbbbbbbb~demo-29",
+    "projectId": "@bbbbbbbbbb~/srv/fuhrpark",
+    "cwd": "/srv/fuhrpark",
+    "title": "Tankbelege zuordnen",
+    "icon": "✳",
+    "lastPrompt": "kennzeichen steht auf dem beleg oben rechts",
+    "lastActivity": -18000000,
+    "createdAt": -36000000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-19",
+    "projectId": "@eeeeeeeeee~c:\\projects\\wetterstation",
+    "cwd": "C:\\Projects\\wetterstation",
+    "title": "Luftdruckkurve glätten",
+    "icon": "✳",
+    "lastPrompt": "gleitender mittelwert über 15 minuten",
+    "lastActivity": -28800000,
+    "createdAt": -46800000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "extern",
+     "memMB": 301,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@eeeeeeeeee~demo-20",
+    "projectId": "@eeeeeeeeee~c:\\projects\\rezeptbuch",
+    "cwd": "C:\\Projects\\rezeptbuch",
+    "title": "Mengen auf Personen umrechnen",
+    "icon": "✳",
+    "lastPrompt": "eier immer aufrunden",
+    "lastActivity": -72000000,
+    "createdAt": -90000000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-21",
+    "projectId": "@eeeeeeeeee~c:\\projects\\kassa-terminal",
+    "cwd": "C:\\Projects\\kassa-terminal",
+    "title": "Tagesabschluss drucken",
+    "icon": "✳",
+    "lastPrompt": "summe je steuersatz getrennt",
+    "lastActivity": -93600000,
+    "createdAt": -111600000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "extern",
+     "memMB": 297,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@eeeeeeeeee~demo-16",
+    "projectId": "@eeeeeeeeee~c:\\projects\\physio-plaene",
+    "cwd": "C:\\Projects\\physio-plaene",
+    "title": "Plan als Ausdruck A4",
+    "icon": "✳",
+    "lastPrompt": "zwei übungen pro zeile, grosse schrift",
+    "lastActivity": -97200000,
+    "createdAt": -115200000,
+    "keep": false
+   },
+   {
+    "id": "@nnnnnnnnnn~demo-32",
+    "projectId": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "cwd": "C:\\Projects\\filmarchiv",
+    "title": "Titel und Jahr aus dem Karteikasten",
+    "icon": "✳",
+    "lastPrompt": "handschrift zuerst, dann die getippten karten",
+    "lastActivity": -97200000,
+    "createdAt": -115200000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-10",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "cwd": "C:\\Projects\\postkorb",
+    "title": "Suche ist zu langsam",
+    "icon": "✳",
+    "lastPrompt": "miss zuerst, bevor du etwas umbaust",
+    "lastActivity": -100800000,
+    "createdAt": -118800000,
+    "keep": false,
+    "live": {
+     "status": "idle",
+     "where": "extern",
+     "memMB": 344,
+     "startedAt": -32400000,
+     "statusAt": -240000
+    }
+   },
+   {
+    "id": "@aaaaaaaaaa~demo-30",
+    "projectId": "@aaaaaaaaaa~c:\\projects\\weinkeller",
+    "cwd": "C:\\Projects\\weinkeller",
+    "title": "Etikett für den Zweigelt",
+    "icon": "✳",
+    "lastPrompt": "jahrgang größer, schrift bleibt",
+    "lastActivity": -111600000,
+    "createdAt": -129600000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-4",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand",
+    "title": "Rechte für Betriebsleiter",
+    "icon": "✳",
+    "lastPrompt": "betriebsleiter dürfen quittieren, maschinisten nur lesen",
+    "lastActivity": -172800000,
+    "createdAt": -190800000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-22",
+    "projectId": "@eeeeeeeeee~c:\\projects\\vereinsheft",
+    "cwd": "C:\\Projects\\vereinsheft",
+    "title": "Inserate platzieren",
+    "icon": "✳",
+    "lastPrompt": "halbe seite rechts unten",
+    "lastActivity": -172800000,
+    "createdAt": -190800000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-11",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "cwd": "C:\\Projects\\postkorb",
+    "title": "Unterschrift je Konto",
+    "icon": "✳",
+    "lastPrompt": "pro konto eine eigene signatur mit bild",
+    "lastActivity": -259200000,
+    "createdAt": -277200000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-23",
+    "projectId": "@eeeeeeeeee~c:\\projects\\brunnenpegel",
+    "cwd": "C:\\Projects\\brunnenpegel",
+    "title": "Pegelwarnung per SMS",
+    "icon": "✳",
+    "lastPrompt": "ab 180 cm, höchstens eine pro stunde",
+    "lastActivity": -259200000,
+    "createdAt": -277200000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-5",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand",
+    "title": "Kartenansicht der Trasse",
+    "icon": "✳",
+    "lastPrompt": "nimm die gpx von der vermessung als grundlage",
+    "lastActivity": -345600000,
+    "createdAt": -363600000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-18",
+    "projectId": "@eeeeeeeeee~c:\\projects\\lagerwaage",
+    "cwd": "C:\\Projects\\lagerwaage",
+    "title": "Etikett mit Strichcode",
+    "icon": "✳",
+    "lastPrompt": "code 128, 58 mm breite",
+    "lastActivity": -345600000,
+    "createdAt": -363600000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-6",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand",
+    "title": "Alarmton unterdrücken in der Nacht",
+    "icon": "✳",
+    "lastPrompt": "zwischen 22 und 6 uhr nur blinken",
+    "lastActivity": -432000000,
+    "createdAt": -450000000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-14",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "cwd": "C:\\Projects\\tischlerei-moser",
+    "title": "Impressum und Datenschutz",
+    "icon": "✳",
+    "lastPrompt": "vorlage liegt im ordner recht",
+    "lastActivity": -518400000,
+    "createdAt": -536400000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-24",
+    "projectId": "@eeeeeeeeee~c:\\projects\\hausbuch",
+    "cwd": "C:\\Projects\\hausbuch",
+    "title": "Belege einscannen",
+    "icon": "✳",
+    "lastPrompt": "datum und betrag erkennen",
+    "lastActivity": -518400000,
+    "createdAt": -536400000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-25",
+    "projectId": "@eeeeeeeeee~c:\\projects\\almkarte",
+    "cwd": "C:\\Projects\\almkarte",
+    "title": "Höhenlinien einfärben",
+    "icon": "✳",
+    "lastPrompt": "alle 100 meter kräftiger",
+    "lastActivity": -777600000,
+    "createdAt": -795600000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-7",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "cwd": "C:\\Projects\\seilbahn-leitstand",
+    "title": "Datenbank auf Postgres umstellen",
+    "icon": "✳",
+    "lastPrompt": "migrationsskript plus rückweg",
+    "lastActivity": -1036800000,
+    "createdAt": -1054800000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-26",
+    "projectId": "@eeeeeeeeee~c:\\projects\\fahrtenbuch",
+    "cwd": "C:\\Projects\\fahrtenbuch",
+    "title": "Export für die Steuer",
+    "icon": "✳",
+    "lastPrompt": "kilometer je zweck",
+    "lastActivity": -3801600000,
+    "createdAt": -3819600000,
+    "keep": false
+   },
+   {
+    "id": "@eeeeeeeeee~demo-27",
+    "projectId": "@eeeeeeeeee~c:\\projects\\etikettendruck",
+    "cwd": "C:\\Projects\\etikettendruck",
+    "title": "Druckerprofil 58 mm",
+    "icon": "✳",
+    "lastPrompt": "rand links 2 mm",
+    "lastActivity": -6912000000,
+    "createdAt": -6930000000,
+    "keep": false
+   }
+  ],
+  "assets": [
+   {
+    "id": "@eeeeeeeeee~d11",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "name": "Regelwerk Absender.md",
+    "path": "C:\\Projects\\postkorb\\Regelwerk Absender.md",
+    "kind": "markdown",
+    "by": "claude",
+    "at": -300000,
+    "size": 3100
+   },
+   {
+    "id": "@nnnnnnnnnn~d12",
+    "projectId": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "name": "Rolle 12, Startband.jpg",
+    "path": "C:\\Projects\\filmarchiv\\Rolle 12, Startband.jpg",
+    "kind": "image",
+    "by": "claude",
+    "at": -480000,
+    "size": 910000
+   },
+   {
+    "id": "@nnnnnnnnnn~d13",
+    "projectId": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "name": "Rolle 31, Hafen.jpg",
+    "path": "C:\\Projects\\filmarchiv\\Rolle 31, Hafen.jpg",
+    "kind": "image",
+    "by": "claude",
+    "at": -540000,
+    "size": 870000
+   },
+   {
+    "id": "@eeeeeeeeee~d1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Leitstand Entwurf 3.png",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Leitstand Entwurf 3.png",
+    "kind": "image",
+    "by": "claude",
+    "at": -1200000,
+    "size": 412000
+   },
+   {
+    "id": "@eeeeeeeeee~d10",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "name": "Front in drei Hölzern.png",
+    "path": "C:\\Projects\\tischlerei-moser\\Front in drei Hölzern.png",
+    "kind": "image",
+    "by": "claude",
+    "at": -1500000,
+    "size": 640000
+   },
+   {
+    "id": "@eeeeeeeeee~d9",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "name": "Musterbrett Eiche.jpg",
+    "path": "C:\\Projects\\tischlerei-moser\\Musterbrett Eiche.jpg",
+    "kind": "image",
+    "by": "du",
+    "at": -1800000,
+    "size": 1900000
+   },
+   {
+    "id": "@eeeeeeeeee~d20",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Windlast nach Stütze.html",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Windlast nach Stütze.html",
+    "kind": "html",
+    "by": "claude",
+    "at": -2100000,
+    "size": 2900
+   },
+   {
+    "id": "@eeeeeeeeee~d2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Foto Stütze 4.jpg",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Foto Stütze 4.jpg",
+    "kind": "image",
+    "by": "du",
+    "at": -7200000,
+    "size": 2310000
+   },
+   {
+    "id": "@eeeeeeeeee~d6",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Anbindung Windmesser.md",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Anbindung Windmesser.md",
+    "kind": "markdown",
+    "by": "claude",
+    "at": -10800000,
+    "size": 7400
+   },
+   {
+    "id": "@bbbbbbbbbb~d15",
+    "projectId": "@bbbbbbbbbb~/srv/fuhrpark",
+    "name": "Tourenplan.pdf",
+    "path": "/srv/fuhrpark/Tourenplan.pdf",
+    "kind": "pdf",
+    "by": "claude",
+    "at": -18000000,
+    "size": 120000
+   },
+   {
+    "id": "@eeeeeeeeee~d3",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Trasse mit Höhenprofil.png",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Trasse mit Höhenprofil.png",
+    "kind": "image",
+    "by": "claude",
+    "at": -21600000,
+    "size": 280000
+   },
+   {
+    "id": "@eeeeeeeeee~d4",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Schaltschrank innen.jpg",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Schaltschrank innen.jpg",
+    "kind": "image",
+    "by": "du",
+    "at": -97200000,
+    "size": 3100000
+   },
+   {
+    "id": "@nnnnnnnnnn~d14",
+    "projectId": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "name": "Karteikasten.csv",
+    "path": "C:\\Projects\\filmarchiv\\Karteikasten.csv",
+    "kind": "table",
+    "by": "du",
+    "at": -97200000,
+    "size": 22000
+   },
+   {
+    "id": "@eeeeeeeeee~d5",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Schichtprotokoll Vorlage.pdf",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Schichtprotokoll Vorlage.pdf",
+    "kind": "pdf",
+    "by": "du",
+    "at": -104400000,
+    "size": 96000
+   },
+   {
+    "id": "@eeeeeeeeee~d7",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Störcodes.csv",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Störcodes.csv",
+    "kind": "table",
+    "by": "du",
+    "at": -259200000,
+    "size": 18200
+   },
+   {
+    "id": "@eeeeeeeeee~d8",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Übergabe Betriebsleiter.docx",
+    "path": "C:\\Projects\\seilbahn-leitstand\\Übergabe Betriebsleiter.docx",
+    "kind": "office",
+    "by": "claude",
+    "at": -345600000,
+    "size": 61000
+   }
+  ],
+  "links": [
+   {
+    "id": "@eeeeeeeeee~l5",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "title": "Holzarten und Farbtöne",
+    "url": "https://www.example.org/holz/farbtoene",
+    "pinned": false,
+    "manual": false,
+    "by": "claude",
+    "at": -1560000
+   },
+   {
+    "id": "@nnnnnnnnnn~l6",
+    "projectId": "@nnnnnnnnnn~c:\\projects\\filmarchiv",
+    "title": "Bildraten bei 16 mm",
+    "url": "https://www.example.org/film/16mm-bildraten",
+    "pinned": true,
+    "manual": true,
+    "by": "claude",
+    "at": -2400000
+   },
+   {
+    "id": "@eeeeeeeeee~l2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "title": "Datenblatt Windmesser W120",
+    "url": "https://www.example.com/datenblatt/w120.pdf",
+    "pinned": true,
+    "manual": true,
+    "by": "claude",
+    "at": -10800000
+   },
+   {
+    "id": "@eeeeeeeeee~l3",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "title": "Modbus-Register für Einsteiger",
+    "url": "https://www.example.org/wiki/modbus-register",
+    "pinned": false,
+    "manual": false,
+    "by": "claude",
+    "at": -10800000
+   },
+   {
+    "id": "@eeeeeeeeee~l1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "title": "Seilbahnverordnung, Fassung 2026",
+    "url": "https://www.example.org/recht/seilbahnverordnung-2026",
+    "pinned": true,
+    "manual": true,
+    "by": "du",
+    "at": -432000000
+   },
+   {
+    "id": "@eeeeeeeeee~l4",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "title": "",
+    "url": "https://www.example.net/forum/postgres-zeitreihen-partitionieren",
+    "pinned": false,
+    "manual": false,
+    "by": "claude",
+    "at": -1036800000
+   }
+  ],
+  "sitebin": [
+   {
+    "id": "@eeeeeeeeee~w1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Leitstand Klickmuster",
+    "url": "https://leitstand-muster.example.org/",
+    "domains": [
+     "leitstand-muster.example.org"
+    ],
+    "isProtected": true,
+    "hasPassword": true,
+    "editUrl": "",
+    "at": -1200000,
+    "manual": false
+   },
+   {
+    "id": "@eeeeeeeeee~w2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Schulungsunterlage",
+    "url": "https://leitstand-schulung.example.org/",
+    "domains": [
+     "leitstand-schulung.example.org"
+    ],
+    "isProtected": false,
+    "hasPassword": false,
+    "editUrl": "",
+    "at": -518400000,
+    "manual": false
+   },
+   {
+    "id": "@eeeeeeeeee~w3",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "name": "Entwurf Tischlerei",
+    "url": "https://moser-entwurf.example.org/",
+    "domains": [
+     "moser-entwurf.example.org"
+    ],
+    "isProtected": true,
+    "hasPassword": true,
+    "editUrl": "",
+    "at": -1500000,
+    "manual": false
+   }
+  ],
+  "contacts": [
+   {
+    "id": "@eeeeeeeeee~c1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Katharina Beispiel",
+    "role": "Betriebsleitung",
+    "company": "Bergbahn Musterkogel",
+    "email": "k.beispiel@example.org",
+    "phone": "+43 1 000 00 10",
+    "note": "Entscheidet über den Funktionsumfang. Am besten vor 9 Uhr anrufen."
+   },
+   {
+    "id": "@eeeeeeeeee~c2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Jonas Muster",
+    "role": "Elektrotechnik",
+    "company": "Bergbahn Musterkogel",
+    "email": "j.muster@example.org",
+    "phone": "",
+    "note": "Kennt jede Stütze und hat die Störcodes geliefert."
+   }
+  ],
+  "apps": [
+   {
+    "id": "@eeeeeeeeee~a1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "port": 5173,
+    "url": "http://localhost:5173/",
+    "title": "Leitstand",
+    "process": "node.exe",
+    "sessionId": "@eeeeeeeeee~demo-1"
+   },
+   {
+    "id": "@eeeeeeeeee~a2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
+    "port": 4321,
+    "url": "http://localhost:4321/",
+    "title": "Tischlerei Moser",
+    "process": "node.exe"
+   }
+  ],
+  "scripts": [
+   {
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "dir": "C:\\Projects\\seilbahn-leitstand\\web",
+    "name": "dev",
+    "command": "npm run dev"
+   }
+  ],
+  "meetings": [
+   {
+    "id": "@eeeeeeeeee~m1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Abnahme Leitstand mit Betriebsleitung",
+    "dir": "",
+    "at": -100800000,
+    "durationS": 2534,
+    "audio": [
+     {
+      "kind": "mic",
+      "file": "mic.wav",
+      "offsetS": 0
+     },
+     {
+      "kind": "system",
+      "file": "system.wav",
+      "offsetS": 0.2
+     }
+    ],
+    "videos": [
+     {
+      "id": "v1",
+      "file": "v.mp4",
+      "startS": 320,
+      "stopS": 1480,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "shots": [
+     {
+      "id": "s1",
+      "file": "shot1.png",
+      "annotated": "",
+      "t": 412,
+      "description": "Die Quittierung gehört links neben die Meldung, nicht darunter"
+     },
+     {
+      "id": "s2",
+      "file": "shot2.png",
+      "annotated": "",
+      "t": 1210,
+      "description": "Stütze 4 fehlt in der Übersicht"
+     }
+    ],
+    "attention": [
+     {
+      "start": 700,
+      "end": 790
+     },
+     {
+      "start": 1800,
+      "end": 1870
+     }
+    ],
+    "transcript": "t.md",
+    "linked": false
+   },
+   {
+    "id": "@eeeeeeeeee~m2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "name": "Fehlerbilder Schichtprotokoll",
+    "dir": "",
+    "at": -432000000,
+    "durationS": 380,
+    "audio": [],
+    "videos": [],
+    "shots": [
+     {
+      "id": "s1",
+      "file": "shot1.png",
+      "annotated": "",
+      "t": 40,
+      "description": "Datum steht doppelt"
+     }
+    ],
+    "attention": [],
+    "transcript": "",
+    "linked": false
+   }
+  ]
+ },
+ "peers": [
+  {
+   "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "name": "Evas PC",
+   "color": "",
+   "status": "verbunden",
+   "since": -2937600000,
+   "lastSeen": 0,
+   "proxy": "https://proxy.example.com",
+   "granted": {
+    "projects": "alle",
+    "level": "arbeiten"
+   }
+  },
+  {
+   "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "name": "Büro-PC",
+   "color": "#6DB8F2",
+   "status": "verbunden",
+   "since": -1728000000,
+   "lastSeen": 0,
+   "proxy": "https://proxy.example.com",
+   "granted": {
+    "projects": "alle",
+    "level": "arbeiten"
+   },
+   "system": "linux"
+  },
+  {
+   "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "name": "Laptop Anna",
+   "color": "#F59AC0",
+   "status": "offline",
+   "since": -518400000,
+   "lastSeen": -93600000,
+   "proxy": "https://proxy.example.com",
+   "granted": {
+    "projects": "auswahl",
+    "level": "lesen"
+   }
+  },
+  {
+   "id": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+   "name": "Atelier Nora",
+   "color": "#C3A5F5",
+   "status": "verbunden",
+   "since": -259200000,
+   "lastSeen": 0,
+   "proxy": "https://proxy.example.com",
+   "granted": {
+    "projects": "auswahl",
+    "level": "lesen"
+   }
+  }
+ ],
+ "turns": [
+  {
+   "role": "du",
+   "text": "wir brauchen bei den störmeldungen eine übersicht, die maschinisten verlieren sonst den faden wenn fünf gleichzeitig kommen",
+   "ago": 3000000
+  },
+  {
+   "role": "claude",
+   "tools": 14,
+   "text": "Die Meldungen kommen derzeit ungefiltert aus `alarm_log`. Bei der Auslösung am 14. waren das 63 Zeilen in vier Minuten, davon 51 Wiederholungen derselben Stütze.\n\nIch schlage zwei Stufen vor:\n\n1. **Zusammenfassen:** gleiche Stütze und gleicher Code innerhalb von 60 Sekunden zählen als eine Meldung.\n2. **Reihen:** offene Meldungen oben, quittierte darunter, jeweils die neueste zuerst.\n\nDie Rohdaten bleiben erhalten, damit die Auswertung stimmt.",
+   "ago": 2640000
+  },
+  {
+   "role": "du",
+   "text": "",
+   "images": 1,
+   "ago": 540000
+  },
+  {
+   "role": "claude",
+   "tools": 31,
+   "text": "Erledigt. Pro Stütze steht jetzt nur die letzte Meldung, ein Klick klappt die früheren auf.\n\n| Fall | Vorher | Jetzt |\n|---|---|---|\n| Auslösung am 14. | 63 Zeilen | 5 Zeilen |\n| Normaler Betrieb | 12 Zeilen | 4 Zeilen |\n\nDie Tests laufen durch (`48 bestanden`). Offen ist, ob quittierte Meldungen nach der Schicht verschwinden sollen. Das hängt davon ab, wie ihr die Übergabe macht.",
+   "ago": 0
+  }
+ ],
+ "screen": "\u001b[38;2;126;140;131m> \u001b[0mgruppier die störmeldungen nach stütze und zeig pro stütze nur die letzte\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m Ich schaue mir zuerst an, wie die Meldungen gespeichert werden.\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mRead\u001b[0m(server/alarm/store.ts)\r\n  \u001b[38;2;126;140;131m⎿  214 Zeilen gelesen\u001b[0m\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mUpdate\u001b[0m(server/alarm/group.ts)\r\n  \u001b[38;2;126;140;131m⎿  38 Zeilen dazu, 4 entfernt\u001b[0m\r\n      \u001b[38;2;126;140;131m12\u001b[0m  export function latestByTower(rows: Alarm[]) {\r\n      \u001b[38;2;140;203;155m13 +  const byTower = new Map<string, Alarm>();\u001b[0m\r\n      \u001b[38;2;140;203;155m14 +  for (const r of rows) {\u001b[0m\r\n      \u001b[38;2;140;203;155m15 +    const seen = byTower.get(r.tower);\u001b[0m\r\n      \u001b[38;2;140;203;155m16 +    if (!seen || r.at > seen.at) byTower.set(r.tower, r);\u001b[0m\r\n      \u001b[38;2;140;203;155m17 +  }\u001b[0m\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mBash\u001b[0m(npm test -- alarm)\r\n  \u001b[38;2;126;140;131m⎿  48 bestanden, 0 fehlgeschlagen\u001b[0m\r\n\r\n\u001b[38;2;233;196;106m✻ Prüfe die Anzeige im Browser … (1m 12s)\u001b[0m\r\n\r\n\u001b[38;2;126;140;131m────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m\r\n> \r\n\u001b[38;2;126;140;131m────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+ "texts": {
+  "d6": "# Windmesser anbinden\n\nDer W120 spricht **Modbus RTU** über RS-485, 19200 Baud, gerade Parität.\n\n| Register | Bedeutung | Einheit |\n|---|---|---|\n| 40001 | Windgeschwindigkeit | 0,1 m/s |\n| 40002 | Böe der letzten 10 s | 0,1 m/s |\n| 40003 | Richtung | Grad |\n\n## Umrechnung\n\nDie Anzeige braucht km/h:\n\n```ts\nconst kmh = (raw: number) => (raw / 10) * 3.6;\n```\n\n## Noch offen\n\n- Ab welcher Böe die Bahn langsamer fährt, legt die Betriebsleitung fest.\n- Der Sensor an Stütze 4 hängt im Lee. Dort zeigt er zu wenig.\n",
+  "d7": "Code;Bedeutung;Stufe;Verhalten\nE012;Seillage Stütze 4;Warnung;Fahrt mit halber Geschwindigkeit\nE013;Seillage Stütze 7;Warnung;Fahrt mit halber Geschwindigkeit\nE021;Wind über Grenzwert;Warnung;Ansage in den Kabinen\nE022;Böe über Grenzwert;Halt;Betriebsleitung entscheidet\nE034;Türkontakt Kabine;Halt;Kabine prüfen\nE051;Verbindung zur Bergstation;Warnung;Funk benutzen\nE060;Notstromtest fällig;Hinweis;Bis Monatsende erledigen\n",
+  "d11": "# Regelwerk Absender\n\n1. Steht **Rechnung** im Betreff, geht die Nachricht nach `Buchhaltung`.\n2. Newsletter wandern nach zwei Wochen ins Archiv.\n3. Unbekannte Absender mit Anhang bleiben im Eingang und bekommen eine Marke.\n\nEine Regel gilt erst, wenn sie an den letzten 500 Nachrichten geprüft ist.\n",
+  "d14": "Rolle;Titel;Jahr;Dauer\n12;Hochwasser am Kai;1958;11 min\n17;Kirtag;1961;9 min\n23;Bau der Brücke;1963;24 min\n31;Hafen im Winter;1966;14 min\n32;Unbeschriftet;;6 min\n"
+ },
+ "page": "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Windlast nach Stütze</title>\n<style>body{margin:0;padding:20px;font:16px/1.45 system-ui,sans-serif;background:#f4f1ea;color:#22302a}h1{font-size:22px;margin:0 0 4px}p{margin:0 0 16px}button{font:inherit;padding:8px 14px;border:1px solid #22302a;border-radius:6px;background:#fff;color:inherit}.r{display:grid;grid-template-columns:86px 1fr 74px;gap:10px;align-items:center;margin:9px 0}.b{height:22px;background:#5e7466;border-radius:3px;transition:width .3s}.b.h{background:#b23a2e}output{text-align:right;font-variant-numeric:tabular-nums}</style></head>\n<body><h1>Windlast nach Stütze</h1><p>Höchste Böe der letzten Stunde in km/h. Rot liegt über dem Grenzwert von 60.</p><div id=\"c\"></div><button>Andere Stunde</button>\n<script>const c=document.getElementById('c');let n=0;const d=()=>{c.innerHTML='';for(let i=1;i<8;i++){const v=Math.round(38+18*Math.sin(i*1.7+n)+(i===4?14:0));const r=document.createElement('div');r.className='r';r.innerHTML='<span>Stütze '+i+'</span><div class=\"b'+(v>60?' h':'')+'\" style=\"width:'+v*1.2+'%\"></div><output>'+v+' km/h</output>';c.append(r)}};document.querySelector('button').onclick=()=>{n+=.9;d()};d()</script></body></html>\n",
+ "meeting": "**Du, 00:06:52:** Schau, da steht die Quittierung unter der Meldung.\n\n**Gegenseite, 00:06:58:** Genau, und das übersehen sie. Die muss links daneben.\n\n**Du, 00:07:05:** Gut, dann rücken wir sie nach vorne."
+}

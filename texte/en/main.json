@@ -1,0 +1,20 @@
+{
+  "folderGone": "The folder {dir} no longer exists. Create it again or start a new agent in another folder.",
+  "claudeMissing": "Claude is not at {file}. Enter the right location in Werkbank’s settings on the PC.",
+  "claudeFailed": "Could not start Claude ({file}): {why}",
+  "termFailed": "Could not start {file}: {why}",
+  "sessionElsewhere": "This session is still running in another terminal. Bring it into Werkbank first.",
+  "sessionGone": "This session no longer has a history.",
+  "needsYou": {
+    "one": "{n} session needs you",
+    "other": "{n} sessions need you"
+  },
+  "notifyDone": "{project}: finished",
+  "notifyWaiting": "{project}: waiting for you",
+  "trashMeetingYes": "Move to Recycle Bin",
+  "trashMeetingNo": "Keep",
+  "recordingGone": "This recording no longer exists.",
+  "nameInvalid": "The name must not be empty or contain any of these characters: < > : \" / \\ | ? *",
+  "nameTaken": "“{name}” already exists.",
+  "renameFailed": "Could not rename it: {why}"
+}
