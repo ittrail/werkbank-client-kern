@@ -6,7 +6,7 @@ use crate::{Level, bare, msg::{Msg, Param}, peer_of, with_peer};
 
 /// Folder = Ordner, der vorne sagt, auf welchem PC er liegt; Peer = ganze Kennung einer Gegenstelle
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind { Session, Project, Pty, Asset, Link, Site, Contact, Meeting, App, Entry, Folder, Peer }
+pub(crate) enum Kind { Session, Project, Pty, Asset, Link, Site, Contact, Meeting, App, Entry, Plan, Folder, Peer }
 
 /* ---------------------------------------------------------------- Formen */
 
@@ -20,6 +20,8 @@ pub(crate) enum Shape {
     /// Das erste gilt, wenn eine Gegenstelle etwas Unbekanntes schickt
     One(&'static [&'static str]),
     List(&'static Shape, usize),
+    /// Genau so viele, sonst passt es nicht
+    Full(&'static Shape, usize),
     Obj(&'static [Field]),
     /// `{ ok: true, … }`; eine Absage ist vorher schon ein Fehler geworden
     Reply(&'static [Field]),
@@ -29,6 +31,8 @@ pub(crate) enum Shape {
     File,
     /// Pfad innerhalb eines Ordners
     Rel { empty: bool },
+    /// Meldung zum Anzeigen, siehe [`read_msg`]
+    Msg,
 }
 pub(crate) struct Field { pub name: &'static str, pub shape: Shape, pub opt: bool }
 
@@ -95,6 +99,10 @@ impl Fit<'_> {
                 for x in v.into_iter().take(*max) { out.extend(self.fit(of, false, Some(x))?); }
                 Ok(Some(out.into()))
             }
+            Shape::Full(of, n) => {
+                if v.as_ref().and_then(Value::as_array).is_none_or(|v| v.len() != *n) { return self.bad(None); }
+                self.fit(&Shape::List(of, *n), opt, v)
+            }
             Shape::Obj(of) | Shape::Reply(of) => {
                 let Some(Value::Object(mut v)) = v else { return self.bad(None) };
                 let mut out = Map::new();
@@ -123,6 +131,7 @@ impl Fit<'_> {
                 Some(Value::String(v)) if (*empty && v.is_empty()) || is_rel(&v) => Ok(Some(v.into())),
                 _ => self.bad(empty.then(|| "".into())),
             },
+            Shape::Msg => match v.as_ref().and_then(read_msg).and_then(|m| serde_json::to_value(m).ok()) { Some(m) => Ok(Some(m)), None => self.bad(None) },
         }
     }
 }
@@ -164,7 +173,7 @@ pub(crate) fn is_rel(s: &str) -> bool { !longer(s, 500) && s.split(['\\', '/']).
 
 /// Meldung einer Gegenstelle. Ein Baustein muss einer sein können.
 pub(crate) fn read_msg(v: &Value) -> Option<Msg> {
-    const AREAS: [&str; 15] = ["common", "time", "sidebar", "home", "palette", "menus", "session", "project", "browser", "find", "dialogs", "media", "main", "recorder", "remote"];
+    const AREAS: [&str; 17] = ["common", "time", "sidebar", "home", "palette", "menus", "session", "project", "browser", "find", "dialogs", "media", "main", "recorder", "remote", "usage", "plan"];
     let word = |s: &str, max: usize| (1..=max).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
     if let Value::String(s) = v { return Some(Msg::Text(cut(s, 2000).to_owned())); }
     let k = v.get("k")?.as_str()?;
@@ -181,7 +190,7 @@ pub(crate) fn read_msg(v: &Value) -> Option<Msg> {
 /* ---------------------------------------------------------------- Methoden */
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Join { Sum, List, Newest }
+pub(crate) enum Join { Sum, List, Newest, /** Fundstellen in Claudes Antworten, siehe [`rank`] */ Best }
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum To {
     /// an die eine Gegenstelle, der die Kennungen gehören
@@ -206,15 +215,27 @@ const fn get(args: &'static [Field], result: Shape) -> Route { Route { right: Le
 const fn spread(right: Level, to: To, args: &'static [Field], result: Shape) -> Route { Route { right, to, view: false, args, result: Some(result) } }
 
 const COLS: Shape = int(2.0, 2000.0);
-const PROMPT: Shape = text(1_000_000);
+pub(crate) const PROMPT: Shape = text(1_000_000);
+fn is_time(s: &str) -> bool { matches!(s.as_bytes(), [h @ b'0'..=b'2', n @ b'0'..=b'9', b':', b'0'..=b'5', b'0'..=b'9'] if *h < b'2' || *n < b'4') }
+/// Wann ein Zeitplan dran ist, in der Ortszeit des PCs, auf dem er liegt
+pub(crate) const CLOCK: Field = f("time", only(5, is_time));
+pub(crate) const REPEAT: Field = f("repeat", Shape::One(&["einmal", "taeglich", "werktags", "woechentlich"]));
+/// 1 = Montag bis 7 = Sonntag
+pub(crate) const DAYS: Shape = Shape::List(&int(1.0, 7.0), 7);
+/// Mehr Fundstellen gibt es nie
+const MOST: usize = 80;
 const PTY: &[Field] = &[f("ptyId", id(Kind::Pty))];
 const IDS: Shape = Shape::List(&id(Kind::Session), 5000);
+/// Ausgabe, davon Agents, neue Eingabe, aus dem Cache gelesen, in den Cache geschrieben
+const TOKENS: Shape = Shape::Full(&int(0.0, 1e15), 5);
+/// Mehr Grenzen beantwortet niemand
+pub const MAX_EDGES: usize = 400;
 pub(crate) const TERM: Shape = Shape::Obj(&[
     f("id", id(Kind::Pty)), f("kind", Shape::One(&["shell", "claude"])), f("sessionId", maybe(Kind::Session)), f("projectId", id(Kind::Project)), f("name", text(1000)), f("icon", text(8)), f("exited", Shape::Flag),
 ]);
 pub(crate) const EXIT: Shape = Shape::Obj(&[f("ptyId", id(Kind::Pty)), f("sessionId", maybe(Kind::Session)), f("code", int(-4_294_967_296.0, 4_294_967_296.0)), f("early", Shape::Flag)]);
 
-use Kind::{Asset, Contact, Entry, Folder, Link, Meeting, Peer, Project, Pty, Session, Site};
+use Kind::{Asset, Contact, Entry, Folder, Link, Meeting, Peer, Plan, Project, Pty, Session, Site};
 static ROUTES: &[(&str, Route)] = &[
     // pasted: Sie lief schon, und dort war eine Frage offen. Die Nachricht steht nur in der Eingabe
     ("openSession", get(&[f("", Shape::Obj(&[f("sessionId", id(Session)), o("prompt", PROMPT), f("cols", COLS), f("rows", COLS)]))], Shape::Reply(&[f("ptyId", id(Pty)), o("pasted", Shape::Flag)]))),
@@ -229,8 +250,19 @@ static ROUTES: &[(&str, Route)] = &[
         f("before", int(0.0, 1_125_899_906_842_624.0)),
     ]))),
     ("search", spread(Level::View, To::All(Join::Newest), &[f("", text(1000))], Shape::List(&Shape::Obj(&[f("sessionId", id(Session)), f("text", text(500)), f("at", TIME)]), 200))),
+    // exact: Die Wörter stehen genau so hintereinander da. before: history(sessionId, before) endet mit dem Abschnitt, in dem sie stehen
+    ("searchAnswers", spread(Level::View, To::All(Join::Best), &[f("", text(1000))], Shape::List(&Shape::Obj(&[f("sessionId", id(Session)), f("text", text(500)), f("at", TIME), f("before", int(0.0, 1_125_899_906_842_624.0)), o("exact", Shape::Flag)]), MOST))),
+    // Verbrauch dieses einen PCs zwischen je zwei Grenzen. Wer nur einzelne Projekte zeigt, zählt auch nur die
+    ("usage", look(&[f("", maybe(Peer)), f("", Shape::List(&TIME, MAX_EDGES))], Shape::Obj(&[
+        f("since", TIME), f("ready", num(0.0, 1.0)), f("bars", Shape::List(&TOKENS, MAX_EDGES)),
+        f("projects", Shape::List(&Shape::Obj(&[f("id", maybe(Project)), f("name", text(200)), f("sum", TOKENS)]), 3000)),
+        f("sessions", Shape::List(&Shape::Obj(&[f("id", id(Session)), f("projectId", maybe(Project)), f("title", text(1000)), f("sum", TOKENS)]), 100)),
+        f("models", Shape::List(&Shape::Obj(&[f("model", text(100)), f("sum", TOKENS)]), 100)),
+    ]))),
     ("seen", work(&[f("", id(Session))])),
     ("setKeep", work(&[f("", id(Session)), f("", Shape::Flag)])),
+    // Nach dem Limit von selbst weitermachen
+    ("setGoOn", get(&[f("", id(Session)), f("", Shape::Flag)], Shape::Reply(&[]))),
     ("moveSession", work(&[f("", id(Session)), f("", id(Project))])),
     ("hideSession", work(&[f("", id(Session))])),
     ("undo", work(&[f("", id(Entry))])),
@@ -253,6 +285,9 @@ static ROUTES: &[(&str, Route)] = &[
     ]))])),
     ("removeContact", work(&[f("", id(Contact))])),
     ("removeMeeting", get(&[f("", id(Meeting))], Shape::Flag)),
+    ("savePlan", get(&[f("", Shape::Obj(&[o("id", id(Plan)), f("projectId", id(Project)), f("title", text(200)), f("prompt", PROMPT), CLOCK, REPEAT, o("days", DAYS), o("date", text(10)), f("on", Shape::Flag)]))], Shape::Reply(&[f("id", id(Plan))]))),
+    ("setPlan", get(&[f("", id(Plan)), f("", Shape::Flag)], Shape::Reply(&[]))),
+    ("removePlan", work(&[f("", id(Plan))])),
     ("meetingProtocol", get(&[f("", id(Meeting))], PATH)),
     ("meetingText", look(&[f("", id(Meeting))], LONG)),
     ("renameMeeting", get(&[f("", id(Meeting)), f("", text(255))], Shape::Reply(&[f("id", id(Meeting))]))),
@@ -278,15 +313,19 @@ pub(crate) fn args_for(r: &Route, args: &[Value], peer: &str) -> Result<Vec<Valu
 /// Prüft, was eine Gegenstelle schickt, und stellt ihren Kurznamen vor jede Kennung. None = unbrauchbar.
 pub(crate) fn tag(s: &Shape, peer: &str, v: Value) -> Option<Value> { Fit { strict: false, id: &mut |_, x| Some(with_peer(peer, x)) }.fit(s, false, Some(v)).ok().flatten() }
 
+/// Die Liste, die eine Gegenstelle für einen Aufruf nennen muss: Eine ältere kennt ihn nicht, und gefragt wird sie erst gar nicht
+pub(crate) fn needs(method: &str) -> Option<&'static str> { (method == "searchAnswers").then_some("antworten") }
+
 /// Setzt die Antworten mehrerer Gegenstellen zusammen. Eine, die Unsinn schickt, verdirbt nicht die Antwort der anderen.
 pub(crate) fn join(how: Join, all: Vec<Value>) -> Value {
     if how == Join::Sum { return all.iter().filter_map(Value::as_i64).sum::<i64>().into(); }
     let many = all.len() > 1;
     let mut flat: Vec<Value> = all.into_iter().filter_map(|v| if let Value::Array(l) = v { Some(l) } else { None }).flatten().collect();
-    if how == Join::Newest && many {
-        let at = |v: &Value| v.get("at").and_then(Value::as_f64).unwrap_or(0.0);
-        flat.sort_by(|a, b| at(b).total_cmp(&at(a)));
-        flat.truncate(80);
+    if matches!(how, Join::Newest | Join::Best) && many {
+        flat.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
+        flat.truncate(MOST);
     }
     flat.into()
 }
+/// Was vorne steht: das Jüngste. Wörtlich Gefundenes zählt wie 30 Tage jünger, siehe `rank` in werkbank/src/shared/suche.ts
+fn rank(v: &Value) -> f64 { v["at"].as_f64().unwrap_or(0.0) + if v["exact"] == true { 30.0 * 86_400_000.0 } else { 0.0 } }

@@ -64,6 +64,7 @@
   "errOffline": "{name} ist gerade nicht erreichbar.",
   "errLost": "Die Verbindung zu {name} ist dabei abgerissen. Schau nach, ob es noch angekommen ist.",
   "errAsks": "Dort ist gerade eine Frage offen, oder Claude ist noch nicht bereit. Es wurde nichts eingefügt und nichts abgeschickt.",
+  "errAsked": "Dort steht inzwischen eine andere Frage oder keine mehr. Sieh nach und antworte dann noch einmal.",
   "errPasted": "Der Text steht im Eingabefeld, ist aber nicht abgeschickt. Bitte im Terminal nachsehen, dort ist vielleicht eine Frage offen.",
   "errFailed": "Das hat am PC nicht geklappt.",
   "errSlow": "Der PC antwortet nicht. Vielleicht ist er gerade ausgelastet.",

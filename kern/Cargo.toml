@@ -12,6 +12,7 @@ name = "werkbank_kern"
 crate-type = ["lib", "staticlib", "cdylib"]
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 ring.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -24,6 +25,10 @@ leitung = { package = "werkbank-leitung", path = "../leitung" }
 rustls = { version = "0.23", default-features = false }
 tokio = { version = "1.55", features = ["full"] }
 leitung = { package = "werkbank-leitung", path = "../leitung", features = ["soft-key"] }
+
+[target.'cfg(unix)'.dependencies]
+# Ortszeit des Geräts für die Zeitpläne der Demo. Steckt über tokio ohnehin schon darin
+libc = "0.2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Genau die Fassung, die rustls-platform-verifier benutzt: Ihre Typen stehen in dessen Schnittstelle

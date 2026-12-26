@@ -105,7 +105,11 @@ pub enum PeerStatus {
 pub enum Os { Windows, Linux, Macos }
 impl Os { fn of(name: &str) -> Self { match name { "linux" => Self::Linux, "darwin" => Self::Macos, _ => Self::Windows } } }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Granted { pub projects: Shared, pub level: Level }
+pub struct Granted {
+    pub projects: Shared, pub level: Level,
+    /// Zeigt sie mir die Limits ihres Claude-Kontos? None = diese Verbindung hat es noch nicht gesagt; bei einer verbundenen ist die Werkbank dann zu alt und kennt auch `usage` nicht
+    pub limits: Option<bool>,
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct PeerInfo {
     /// Ganze Kennung, 52 Zeichen
@@ -130,6 +134,8 @@ pub struct PeerInfo {
     pub proxy_locked: bool,
     /// Was sie mir zeigt; None, solange unbekannt
     pub granted: Option<Granted>,
+    /// Was ihre Werkbank kann, etwa `antworten` und `plan`; leer, solange unbekannt oder zu alt dafür
+    pub can: Vec<String>,
     /// Version der Werkbank drüben, '' solange unbekannt
     pub version: String,
     /// Bleibt gespeichert, stimmt also schon vor der ersten Verbindung nach dem Start
@@ -465,7 +471,7 @@ impl Core {
         let Some(r) = s.file.peers.iter().find(|r| r.id == id.to_string()) else { return };
         let key = id.key();
         let desk = Arc::new(Desk { core: self.me.clone(), id, key: key.clone() });
-        let peer = Peer::new(&self.rt, desk, state.clone(), r.granted.map(|(projects, level)| Granted { projects, level }), r.last_seen);
+        let peer = Peer::new(&self.rt, desk, state.clone(), r.granted.map(|(projects, level)| Granted { projects, level, limits: None }), r.last_seen);
         s.fars.insert(key.clone(), Arc::new(Far { key, peer, told: Mutex::new(Value::Null), kept: Mutex::new(state) }));
     }
     fn drop_far(&self, key: &str) {
@@ -638,7 +644,7 @@ impl Core {
                 return self.ask(key, method, r, &args).await;
             }
             To::Named(how) => (at, how),
-            To::All(how) => (self.lock().fars.values().filter(|f| f.peer.connected()).map(|f| f.key.clone()).collect(), how),
+            To::All(how) => (self.lock().fars.values().filter(|f| f.peer.connected() && routes::needs(method).is_none_or(|n| f.peer.can().iter().any(|c| c == n))).map(|f| f.key.clone()).collect(), how),
         };
         let slow = || Err(Fail::new("remote.errSlow"));
         let all = join_all(to.iter().map(|key| async { timeout(SPREAD, self.ask(key, method, r, &args)).await.unwrap_or_else(|_| slow()) })).await;
@@ -919,7 +925,7 @@ impl Hub {
             PeerInfo {
                 id: r.id.clone(), key: r.key().to_owned(), name: r.title(), color: r.color.clone(), status, said_removed: !matches!(status, PeerStatus::Removed | PeerStatus::Connected) && p.is_some_and(|p| p.doubted()),
                 since: r.since, last_seen: p.map_or(0, |p| p.last_seen()).max(r.last_seen), proxy: r.proxy.clone(), proxy_error: relay.and_then(|r| r.error()),
-                proxy_locked: relay.is_some_and(|r| r.fault().is_some_and(Fault::code)), granted: p.and_then(|p| p.granted()), version: r.version.clone(), os: Os::of(&r.system), indexing: p.map_or(1.0, |p| p.indexing()),
+                proxy_locked: relay.is_some_and(|r| r.fault().is_some_and(Fault::code)), granted: p.and_then(|p| p.granted()), can: p.map_or_else(Vec::new, |p| p.can()), version: r.version.clone(), os: Os::of(&r.system), indexing: p.map_or(1.0, |p| p.indexing()),
             }
         }).collect()
     }
@@ -1006,10 +1012,13 @@ impl Hub {
     /// nach [`TermSink::caught_up`] und bis zum nächsten Abriss; abhängen darf man danach. Eingereiht ist sie nach dem ersten Poll, hinter allem vorher Getippten.
     /// `Ok(wann)`: Der PC hat sie geschrieben, `wann` wurde seine Quittung hier gelesen. `Err` heißt „nicht angekommen“, nur `remote.errLost` heißt „niemand weiß es“. Eine Werkbank bis 1.1.x sagt nicht,
     /// wenn sie etwas nicht angenommen hat. Nichts davon kommt über [`Events::unsent`]. Wer den Aufruf fallen lässt, nimmt die Antwort zurück, solange sie nicht hinaus ist: Er gehört in einen eigenen Task.
-    pub async fn answer(&self, pty: &str, data: &str) -> Result<tokio::time::Instant> {
+    /// seen: [`Hub::asked`] in dem Augenblick, in dem der Mensch die Taste drückte. `remote.errAsked`: Dort steht inzwischen eine andere Frage oder keine mehr, etwa weil jemand an einem zweiten Gerät geantwortet hat.
+    pub async fn answer(&self, pty: &str, data: &str, seen: &str) -> Result<tokio::time::Instant> {
         let f = self.core().workplace(pty)?;
-        f.peer.answer(bare(pty), data).await
+        f.peer.answer(bare(pty), data, seen).await
     }
+    /// Marke der Frage, die in diesem Terminal gerade zu sehen ist. '' = keine, oder die Werkbank dort ist älter als 1.3
+    pub fn asked(&self, pty: &str) -> String { self.core().far(peer_of(pty)).map(|f| f.peer.asked(bare(pty))).unwrap_or_default() }
     /// Einmal zum PC dieses Terminals und zurück, nur auf der Leitung, die jetzt steht. Danach ist meist auch die Ausgabe da, die er vorher schon abgeschickt hatte
     pub async fn echo(&self, pty: &str) -> Result<()> {
         let f = self.core().far(peer_of(pty))?;

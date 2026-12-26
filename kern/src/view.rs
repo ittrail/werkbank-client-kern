@@ -1,6 +1,6 @@
 //! Macht aus dem Stand der Leitung, was die App sieht: Aufzählungen statt Wörter, fertige Listen, die Tafel, das Sprungfeld.
 //! Kopiert wird erst beim Fragen und nur, was gefragt ist: Eine Tafel mit 200 Zeilen kostet nichts, auch wenn 3000 Sitzungen dahinter liegen.
-use crate::{fuzzy::Query, say::*, types::*};
+use crate::{fuzzy::Query, rt::now, say::*, types::*};
 use leitung::{self as l, State};
 use std::collections::{HashMap, HashSet};
 
@@ -42,6 +42,9 @@ fn state_of(s: &l::Session) -> SessionState {
     if s.attention.as_ref().is_some_and(|a| a.reason == l::Reason::Done) {
         return SessionState::Done;
     }
+    if let Some(x) = s.limit.as_ref().filter(|_| s.live.as_ref().is_none_or(|v| v.status == l::LiveStatus::Idle)) {
+        return if x.again.is_some() { SessionState::GoesOn } else if x.resets > now() { SessionState::AtLimit } else { SessionState::LimitOver };
+    }
     let Some(live) = &s.live else { return SessionState::Parked };
     match live.status {
         l::LiveStatus::Starting => SessionState::Starting,
@@ -59,6 +62,12 @@ fn state_of(s: &l::Session) -> SessionState {
         }
         l::LiveStatus::Idle if live.place == l::Place::Here => SessionState::Ready,
         l::LiveStatus::Idle => SessionState::ReadyElsewhere,
+    }
+}
+pub fn limit_kind(x: l::LimitKind) -> LimitKind {
+    match x {
+        l::LimitKind::FiveHour => LimitKind::FiveHours,
+        l::LimitKind::SevenDay => LimitKind::Week,
     }
 }
 impl From<&l::Session> for Session {
@@ -95,6 +104,7 @@ impl From<&l::Session> for Session {
                 at: a.at,
             }),
             keep: s.keep,
+            limit: s.limit.as_ref().map(|x| SessionLimit { kind: limit_kind(x.kind), resets: x.resets, at: x.at, again: x.again }),
         }
     }
 }
@@ -194,6 +204,45 @@ impl From<&l::Meeting> for Meeting {
             shots: m.shots.iter().map(|s| MeetingShot { id: s.id.clone(), file: s.file.clone(), annotated: s.annotated.clone(), at_s: s.t, description: s.description.clone() }).collect(),
             attention: m.attention.iter().map(|a| Span { start_s: a.start, end_s: a.end }).collect(),
             has_text: !m.transcript.is_empty(),
+        }
+    }
+}
+impl From<&l::Plan> for Plan {
+    fn from(p: &l::Plan) -> Self {
+        let mut days: Vec<i32> = p.days.iter().filter(|_| p.repeat == l::Repeat::Weekly).map(|d| (*d).into()).collect();
+        days.sort_unstable();
+        days.dedup();
+        Plan {
+            id: p.id.clone(),
+            project_id: p.project_id.clone(),
+            title: p.title.clone(),
+            prompt: p.prompt.clone(),
+            time: p.time.clone(),
+            repeat: match p.repeat {
+                l::Repeat::Once => Repeat::Once,
+                l::Repeat::Daily => Repeat::Daily,
+                l::Repeat::Workdays => Repeat::Workdays,
+                l::Repeat::Weekly => Repeat::Weekly,
+            },
+            days,
+            date: if p.repeat == l::Repeat::Once { p.date.clone() } else { String::new() },
+            on: p.on,
+            next: Some(p.next).filter(|t| p.on && *t > 0),
+            runs: p
+                .runs
+                .iter()
+                .map(|r| PlanRun {
+                    at: r.at,
+                    result: match r.result {
+                        l::Outcome::Started => RunResult::Started,
+                        l::Outcome::Skipped => RunResult::Skipped,
+                        l::Outcome::Missed => RunResult::Missed,
+                        l::Outcome::Failed => RunResult::Failed,
+                    },
+                    session_id: far(&r.session_id),
+                    why: r.why.clone().map(Phrase::from),
+                })
+                .collect(),
         }
     }
 }
@@ -313,19 +362,19 @@ pub fn counts(s: &State, project: &str) -> Counts {
             s.$name.iter().filter(|x| x.project_id == project).count() as u32
         };
     }
-    Counts { sessions: n!(sessions), assets: n!(assets), apps: n!(apps), scripts: n!(scripts), sites: n!(sites), links: n!(links), contacts: n!(contacts), meetings: n!(meetings) }
+    Counts { sessions: n!(sessions), assets: n!(assets), apps: n!(apps), scripts: n!(scripts), sites: n!(sites), links: n!(links), contacts: n!(contacts), meetings: n!(meetings), plans: n!(plans) }
 }
 /// Wie renderer/rights.ts: id ist die Kennung von irgendetwas, das auf einem PC liegt
 pub fn rights(s: &State, peers: &[l::PeerInfo], id: &str) -> Rights {
     let key = l::peer_of(id);
     let Some(peer) = peers.iter().find(|p| p.key == key) else {
-        return Rights { online: false, may: false, work: false, pc: String::new(), why: Some(say("remote.errRefused")) };
+        return Rights { online: false, may: false, work: false, plan: false, pc: String::new(), why: Some(say("remote.errRefused")) };
     };
     let at = s.projects.iter().find(|p| p.peer == peer.id).map(|p| p.level).or(peer.granted.map(|g| g.level));
     let (online, may) = (peer.status == l::PeerStatus::Connected, at == Some(l::Level::Work));
     let name = [("name", peer.name.as_str())];
     let why = if !online { Some(say_with("remote.farAway", &name)) } else if !may { Some(say_with("remote.farView", &name)) } else { None };
-    Rights { online, may, work: online && may, pc: peer.name.clone(), why }
+    Rights { online, may, work: online && may, plan: online && may && peer.can.iter().any(|c| c == "plan"), pc: peer.name.clone(), why }
 }
 
 /// Frisches zählt mehr, alte Treffer verschwinden nicht

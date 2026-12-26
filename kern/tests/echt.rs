@@ -354,6 +354,56 @@ async fn ohne_code_ein_ganzer_arbeitstag() {
     }
     assert_eq!(ok(app.c.park(vec![s2.id.clone()]).await), 1);
 
+    // Verbrauch: Konto des PCs, Summen über alle Abschnitte, Namen zum Anzeigen
+    other.js("w.konto = (at, used) => ({ id: 'ab'.repeat(8), name: '', plan: 'Max', on: [''], limits: [{ kind: 'seven_day', used, resets: Date.now() + 9e6, at }] }); w.a.set({ accounts: [w.konto(5, 61.5)] })").await;
+    until("Konto gemeldet", async || app.saw(Part::Usage) && !app.c.accounts().is_empty()).await;
+    let a = &app.c.accounts()[0];
+    assert_eq!((a.used, &*a.plan, &a.pcs[..], a.limits.len(), a.limits[0].kind), (61.5, "Max", &["Büro-PC".to_owned()][..], 1, LimitKind::Week));
+    let u = ok(app.c.usage(None, vec![1000, 2000, 3000, 4000]).await);
+    assert_eq!((u.since, u.ready, u.bars.iter().map(|b| b.output).collect::<Vec<_>>(), u.sum.output, u.sum.cache_write), (1_704_067_200_000, 0.5, vec![1, 2, 3], 6, 12));
+    assert_eq!((u.projects.len(), &*u.projects[2].id, u.projects[2].sum.output, &*u.models[0].name, u.notes.len()), (3, "", 2, "Opus 5.6", 0));
+    assert!(u.sessions.iter().any(|s| s.name == "s1" && s.id == s1.id && s.project_id == laden));
+    assert_eq!(ok(app.c.usage(Some("x".into()), vec![1, 2]).await).sum, Tokens::default(), "unbekannter PC");
+    assert!(app.c.usage(None, vec![1]).await.is_err() && app.c.usage(None, vec![2, 1]).await.is_err());
+
+    // Zeitpläne, Weitermachen nach dem Limit, Suche in Antworten. Eine Werkbank, die das nicht kennt, bekommt gar nichts davon
+    let input = PlanInput { id: None, project_id: laden.clone(), title: String::new(), prompt: "Bestand zählen".into(), time: "07:30".into(), repeat: Repeat::Weekly, days: vec![5, 1], date: String::new(), on: true };
+    assert_eq!(app.c.plan_problem(PlanInput { days: vec![], ..input.clone() }).unwrap().key, "plan.noDays");
+    if other.js("return w.plans").await == true {
+        assert!(app.c.rights(laden.clone()).plan && app.c.plans(laden.clone()).is_empty());
+        let id = ok(app.c.save_plan(input.clone()).await);
+        until("Plan ist da", async || app.saw(Part::Plans) && app.c.counts(laden.clone()).plans == 1).await;
+        let p = app.c.plan(id.clone()).unwrap();
+        assert_eq!((p.project_id == laden, &*p.prompt, p.repeat, &p.days[..], p.next), (true, "Bestand zählen", Repeat::Weekly, &[1, 5][..], None));
+        assert_eq!(ok(app.c.save_plan(PlanInput { id: Some(id.clone()), title: "Bestand".into(), ..input.clone() }).await), id);
+        until("Plan ist geändert", async || app.c.plan(id.clone()).unwrap().title == "Bestand").await;
+        assert_eq!(key(app.c.set_plan(id.clone(), true).await), "plan.past");
+        ok(app.c.remove_plan(id).await);
+        assert_eq!(key(app.c.set_go_on(s2.id.clone(), true).await), "plan.notStopped");
+        let state = || app.c.session(s2.id.clone()).unwrap().state;
+        other.js("w.halt = (ms) => w.a.set({ sessions: w.a.st.sessions.map((s) => s.id === 's2' ? { ...s, limit: ms ? { kind: 'five_hour', resets: Date.now() + ms, at: 5 } : undefined } : s) }); w.halt(9e6)").await;
+        until("steht am Limit", async || state() == SessionState::AtLimit).await;
+        ok(app.c.set_go_on(s2.id.clone(), true).await);
+        until("macht weiter", async || state() == SessionState::GoesOn).await;
+        ok(app.c.set_go_on(s2.id.clone(), false).await);
+        until("macht nicht weiter", async || state() == SessionState::AtLimit).await;
+        // Läuft es ab, sagt der PC nichts. Die App erfährt es trotzdem
+        let resets = || app.c.session(s2.id.clone()).unwrap().limit.unwrap().resets;
+        let was = resets();
+        other.js("w.halt(1500)").await;
+        until("neue Frist", async || resets() < was).await;
+        app.watch.parts.lock().unwrap().clear();
+        until("Limit beginnt neu", async || app.saw(Part::Sessions) && state() == SessionState::LimitOver).await;
+        other.js("w.halt(0)").await;
+        until("läuft wieder", async || app.c.session(s2.id.clone()).unwrap().limit.is_none()).await;
+        let hits = ok(app.c.search_answers(" zwei  Wörter ".into()).await);
+        assert_eq!((hits.len(), &*hits[0].text, hits[0].before, hits[0].session_id.starts_with('@')), (1, "… zwei Wörter auf Büro-PC", 7, true), "{hits:?}");
+    } else {
+        assert!(app.c.rights(laden.clone()).work && !app.c.rights(laden.clone()).plan);
+        assert_eq!((key(app.c.save_plan(input).await), key(app.c.set_go_on(s2.id.clone(), true).await)), ("plan.needsUpdate".into(), "plan.needsUpdate".into()));
+        assert!(ok(app.c.search_answers("wort".into()).await).is_empty());
+    }
+
     // Dateien: Kopie, Stücke mit Range, falscher Zufallswert
     other.js("w.big = w.Buffer.alloc(3_000_000, 'Werkbank!'); w.a.asset('a1', 'laden', 'Plan.pdf', w.big, { type: 'application/pdf', kind: 'pdf' }); w.a.asset('v1', 'laden', 'Film.mp4', w.big, { type: 'video/mp4', kind: 'video' })").await;
     until("Assets da", async || app.c.assets(laden.clone()).len() == 2).await;

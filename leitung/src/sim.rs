@@ -234,6 +234,11 @@ impl TermSink for Glass {
     fn caught_up(&self) { assert!(self.waiting.swap(false, Relaxed), "zweimal zu Ende"); }
     fn ended(&self, _code: i64) {}
 }
+/// Eine Zeile aus `/eingabe`: Nummer, Methode, Argumente. Das Vierte gehört nur zu `write`, siehe [`Peer::asked`]
+pub(crate) fn input(line: &[u8]) -> (u64, String, Vec<Value>) {
+    let v: Value = serde_json::from_slice(line).unwrap();
+    (v[0].as_u64().unwrap(), v[1].as_str().unwrap().to_owned(), v[2].as_array().unwrap().clone())
+}
 /// Der Zuschauer eines Terminals ist ein echter Thread, und die angehaltene Uhr springt ihm davon: Auf einem ausgelasteten Rechner sind 300 Sekunden vorbei, bevor er einmal an der Reihe war.
 /// Darum gilt etwas erst als ausgeblieben, wenn auch 20 echte Sekunden vergangen sind.
 pub(crate) async fn until(what: &str, mut ok: impl FnMut() -> bool) {

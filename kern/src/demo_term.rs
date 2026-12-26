@@ -563,7 +563,7 @@ impl Play {
     fn submit(&mut self, text: String) {
         if let Some(s) = self.stage.upgrade() {
             s.say(&self.session, true, &text, 0);
-            s.edit(|w| w.session(&self.session, |x| (x.last_prompt, x.last_activity) = (text.clone(), now())));
+            s.edit(|w| w.session(&self.session, |x| (x.last_prompt, x.last_activity, x.limit) = (text.clone(), now(), None)));
         }
         let line = format!("{DIM}> {OFF}{}\r\n", text.replace('\n', "\r\n  "));
         self.say(line);

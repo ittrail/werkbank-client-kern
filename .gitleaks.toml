@@ -14,4 +14,4 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''(^|/)leitung/pruefwerte\.json$''']
 regexTarget = "secret"
-regexes = ['''^91efa757fbcb73db6865101d82b26c56f83ab105e0926c1daa427a147576a082$''']
+regexes = ['''^fe67cd9714bc1154f6c5d6257673c2f59dd4d39f949e3f5baee1060300b8899e$''']

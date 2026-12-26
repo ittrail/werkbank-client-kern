@@ -105,10 +105,29 @@ fn staende() {
             for (k, v) in step["after"].as_object().unwrap() { if k != "indexing" { want[k] = v.clone(); } }
             let want: State = serde_json::from_value(want).unwrap();
             macro_rules! each { ($($f:ident)*) => { $(assert_eq!(s.$f, want.$f, "Lauf {n}, Schritt {i}: {}", step["d"]);)* } }
-            each!(projects sessions assets links sites contacts apps scripts meetings);
+            each!(projects sessions assets links sites contacts apps scripts meetings plans accounts);
             assert_eq!(Some(indexing), step["after"]["indexing"].as_f64(), "Lauf {n}, Schritt {i}");
         }
     }
+}
+/// Wie `join` in werkbank/src/shared/verbrauch.ts
+#[test]
+fn konten_verschiedener_pcs() {
+    let l = |kind, used, resets, at| Limit { kind, used, resets, at };
+    let a = |id: &str, name: &str, limits: Vec<Limit>| Account { id: id.into(), name: name.into(), plan: "Max".into(), limits, on: vec!["luege".into()] };
+    let (five, week, now) = (LimitKind::FiveHour, LimitKind::SevenDay, 1_000_000_000);
+    let one = a("a", "", vec![l(week, 30.0, now + 9, now - 5), l(five, 10.0, now + 9, now - 5)]);
+    // Jünger, eines davon schon abgelaufen, und eine Uhr, die einen Tag vorgeht
+    let two = a("a", "Büro", vec![l(five, 20.0, now + 9, now - 1), l(week, 99.0, now, now - 1)]);
+    let ahead = a("a", "Falsch", vec![l(week, 77.0, now + 9, now + 86_400_000)]);
+    let over = a("b", "", vec![l(five, 50.0, now - 1, now - 9)]);
+    let got = state::join_accounts([("p1", &one), ("p2", &two), ("p3", &ahead), ("p1", &over)].into_iter(), now);
+    assert_eq!(got, [Account { id: "a".into(), name: "Büro".into(), plan: "Max".into(), limits: vec![l(five, 20.0, now + 9, now - 1), l(week, 30.0, now + 9, now - 5)], on: vec!["p1".into(), "p2".into(), "p3".into()] }]);
+    // Ein PC behauptet, wo sein Konto benutzt wird: Das weiß nur, wer es empfängt
+    let s = apply(&State::default(), &mut 1.0, r#"{"accounts":[{"id":"abcdef0123456789","name":"x\u001b","plan":"Max","on":["p9"],"limits":[{"kind":"mond","used":1,"resets":2,"at":3},{"kind":"five_hour","used":5000,"resets":2.5,"at":3}]},{"id":"<b>","name":"","plan":"","limits":[]}]}"#);
+    assert_eq!(*s.accounts, [Account { id: "abcdef0123456789".into(), name: "x".into(), plan: "Max".into(), limits: vec![l(five, 1000.0, 2, 3)], on: vec![] }]);
+    assert!(Arc::ptr_eq(&s.accounts, &apply(&s, &mut 1.0, r#"{"accounts":"nichts"}"#).accounts));
+    assert!(apply(&s, &mut 1.0, r#"{"accounts":[]}"#).accounts.is_empty());
 }
 #[test]
 fn aufrufe_und_antworten() {
@@ -121,7 +140,7 @@ fn aufrufe_und_antworten() {
             continue;
         };
         for w in want { assert_eq!(Value::Array(routes::args_for(r, args, str(&w["peer"])).unwrap()), w["args"], "{v}"); }
-        if r.to != routes::To::All(routes::Join::Newest) { let mut at = routes::peers_in(r, args); at.sort(); assert_eq!(at, want.iter().map(|w| str(&w["peer"]).to_owned()).collect::<Vec<_>>(), "{v}"); }
+        if !matches!(r.to, routes::To::All(_)) { let mut at = routes::peers_in(r, args); at.sort(); assert_eq!(at, want.iter().map(|w| str(&w["peer"]).to_owned()).collect::<Vec<_>>(), "{v}"); }
     }
     for v in all("replies") {
         let r = routes::route(str(&v["method"])).unwrap();
@@ -149,6 +168,51 @@ fn unveraendertes_bleibt_dasselbe() {
     assert_eq!(find(&next, "a").title, "neu");
     let off = m.mix(&[Part { whose: whose(true), state: one }], &HashMap::from([(with_peer("aaaaaaaaaa", "p"), Look { hue: Some(9), pinned: true, hidden: false })]));
     assert_eq!((off.projects[0].offline, off.projects[0].hue, off.projects[0].pinned, find(&off, "a").live.is_none(), find(&off, "a").pty_id.clone()), (true, 9, true, true, None));
+}
+
+/// Limit und Zeitpläne: Unbekanntes von einer neueren Werkbank, ein Stand von vor diesen Feldern und was bleibt, wenn der PC weg ist
+#[test]
+fn limit_und_zeitplaene() {
+    let raw = json!({ "projects": { "set": [{ "id": "p", "name": "P", "root": "C:\\p", "dirs": [], "hue": 3, "mark": "P", "pinned": true, "hidden": false, "lastActivity": 5 }] },
+        "sessions": { "set": [
+            { "id": "a", "projectId": "p", "title": "A", "limit": { "kind": "five_hour", "resets": 20.5, "at": 10, "again": 30.5 } }, { "id": "b", "projectId": "p", "title": "B", "limit": { "kind": "seven_day", "resets": 20, "at": 10 } },
+            { "id": "c", "projectId": "p", "title": "C", "limit": { "kind": "monat", "resets": 20, "at": 10 } }, { "id": "d", "projectId": "p", "title": "D", "limit": 5 }] },
+        "plans": { "set": [
+            { "id": "aus", "projectId": "p", "title": "A", "prompt": "x", "time": "07:00", "repeat": "taeglich", "days": [], "date": "", "on": false, "next": 0, "runs": [] },
+            { "id": "spaet", "projectId": "p", "title": "B", "prompt": "x\u{1b}y", "time": "23:59", "repeat": "woechentlich", "days": [1, 9, "x"], "date": "", "on": true, "next": 90, "neu": 1, "runs": [
+                { "at": 5, "result": "fehlgeschlagen", "sessionId": "a", "why": { "k": "plan.trust", "p": { "dir": "C:\\p", "n": 2 } } }, { "at": 4, "result": "vertagt", "why": { "k": "boese.x" } }, 5] },
+            { "id": "frueh", "projectId": "p", "title": "C", "prompt": "x", "time": "00:00", "repeat": "monatlich", "days": [], "date": "2026-12-24", "on": true, "next": 80, "runs": [] },
+            { "id": "zeit", "projectId": "p", "title": "", "prompt": "", "time": "24:00", "repeat": "taeglich", "days": [], "date": "", "on": true, "next": 1, "runs": [] },
+            { "id": "tag", "projectId": "p", "title": "", "prompt": "", "time": "12:00", "repeat": "einmal", "days": [], "date": "24.12.2026", "on": true, "next": 1, "runs": [] }] } }).to_string();
+    let one = Arc::new(apply(&State::default(), &mut 1.0, &raw));
+    let limits: Vec<_> = one.sessions.iter().map(|s| s.limit.as_ref().map(|l| (l.kind, l.resets, l.again))).collect();
+    assert_eq!(limits, [Some((LimitKind::FiveHour, 20, Some(30))), Some((LimitKind::SevenDay, 20, None)), None, None]);
+    for off in [false, true] {
+        let whose = Whose { key: "aaaaaaaaaa".into(), id: "a".repeat(52), off, level: Some(Level::View) };
+        let s = Mixer::default().mix(&[Part { whose, state: one.clone() }], &HashMap::new());
+        assert_eq!(s.plans.iter().map(|p| bare(&p.id)).collect::<Vec<_>>(), ["frueh", "spaet", "aus"], "der nächste zuerst, ohne unmögliche Zeiten");
+        let p = &s.plans[1];
+        assert_eq!((&*p.id, &*p.project_id, &*p.prompt, &p.days[..], p.runs[0].session_id.as_deref()), ("@aaaaaaaaaa~spaet", "@aaaaaaaaaa~p", "xy", &[1, 7, 1][..], Some("@aaaaaaaaaa~a")));
+        let why = Msg::Key { k: "plan.trust".into(), p: vec![("dir".into(), "C:\\p".into()), ("n".into(), Param::Number(2.0))] };
+        assert_eq!(p.runs.iter().map(|r| (r.result, r.why.clone())).collect::<Vec<_>>(), [(Outcome::Failed, Some(why)), (Outcome::Skipped, None)]);
+        assert_eq!(s.plans[0].repeat, Repeat::Once);
+        assert_eq!(s.sessions.iter().filter(|s| s.limit.is_some()).count(), 2);
+    }
+    // So liegt er auf dem Gerät, und so lag er dort, bevor es Zeitpläne gab
+    let mut v = serde_json::to_value(&*one).unwrap();
+    assert_eq!(serde_json::from_value::<State>(v.clone()).unwrap(), *one);
+    v.as_object_mut().unwrap().remove("plans");
+    assert_eq!(serde_json::from_value::<State>(v).unwrap(), State { plans: Default::default(), ..(*one).clone() });
+}
+/// Wie `beste` in werkbank/src/remote/routes.ts
+#[test]
+fn fundstellen_mehrerer_pcs() {
+    let day = 86_400_000_i64;
+    let hits = |l: &[(&str, i64, bool)]| Value::Array(l.iter().map(|(t, at, exact)| json!({ "text": t, "at": at * day, "exact": exact })).collect());
+    let got = routes::join(routes::Join::Best, vec![hits(&[("a", 50, false), ("b", 25, true)]), Value::Null, hits(&[("c", 54, false), ("d", 1, true)])]);
+    assert_eq!(got.as_array().unwrap().iter().map(|h| str(&h["text"])).collect::<Vec<_>>(), ["b", "c", "a", "d"]);
+    let many = hits(&[("x", 1, false); 60]);
+    assert_eq!(routes::join(routes::Join::Best, vec![many.clone(), many]).as_array().unwrap().len(), 80);
 }
 
 /* ---------------------------------------------------------------- Ablage */
@@ -185,7 +249,7 @@ pub(crate) fn junk() -> impl Strategy<Value = Value> {
         Just(Value::Null), any::<bool>().prop_map(Value::from), any::<i64>().prop_map(Value::from), any::<f64>().prop_map(Value::from), ".{0,20}".prop_map(Value::from), "[a-z2-7]{52}".prop_map(Value::from), "@[a-z]{10}~.{0,5}".prop_map(Value::from), "https?://[a-z:/@#?.0-9]{0,20}".prop_map(Value::from),
         prop::sample::select(vec!["frage", "da", "leitung", "ok", "fehler", "anwesend", "offline", "claude", "busy", "hier"]).prop_map(Value::from),
     ];
-    let name = prop::sample::select(vec!["t", "id", "ids", "n", "v", "nonce", "key", "da", "code", "projects", "sessions", "assets", "links", "sitebin", "contacts", "apps", "scripts", "meetings", "indexing", "set", "del", "order", "projectId", "name", "url", "port", "live", "status", "at", "audio", "file", "ok", "k", "p", "error", "turns"]);
+    let name = prop::sample::select(vec!["t", "id", "ids", "n", "v", "nonce", "key", "da", "code", "projects", "sessions", "assets", "links", "sitebin", "contacts", "apps", "scripts", "meetings", "plans", "runs", "why", "limit", "again", "can", "indexing", "set", "del", "order", "projectId", "name", "url", "port", "live", "status", "at", "audio", "file", "ok", "k", "p", "error", "turns"]);
     leaf.prop_recursive(5, 60, 6, move |x| prop_oneof![prop::collection::vec(x.clone(), 0..6).prop_map(Value::from), prop::collection::vec((name.clone(), x), 0..8).prop_map(|l| Value::Object(l.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()))])
 }
 /// JSON.stringify macht aus halben Zeichen `\udXXX`

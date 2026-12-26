@@ -1,23 +1,25 @@
 //! Die Schnittstelle der Apps. Listen gehen fertig hinaus, alles Langsame ist `async`, jeder Fehler trägt seinen Satz.
 use crate::{
+    answers,
     bell::Bell,
     cache::{self, Cache},
     demo::Demo,
     engine::{Engine, Sent},
     local::Local,
-    rt::{finish, now, rt, while_wanted},
+    plan,
+    rt::{Leash, finish, now, rt, while_wanted},
     say::*,
     term::{Eyes, Term, lock},
     traits::*,
     types::*,
     unsent::Unsent,
-    view,
+    usage, view,
 };
 use leitung::{self as l, Hub, State};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock, Weak},
     time::Duration,
@@ -58,6 +60,8 @@ pub struct Core {
     /// Je Terminal, ob das Programm darin beim Abhängen Einfügeklammern verstand. Wer mit `resume` wiederkommt, bekommt den Schalter dafür nicht noch einmal
     pub brackets: Mutex<HashMap<String, bool>>,
     refused: Mutex<Option<Refused>>,
+    /// Wartet auf das nächste Limit, das neu beginnt
+    limits: Mutex<Option<Leash<()>>>,
     /// Die App ist vorne (oder ihr Dienst hält sie wach). Wer das ändert oder danach auflegt, hält die Sperre dabei
     front: Mutex<bool>,
 }
@@ -168,7 +172,7 @@ impl Core {
     }
     fn new(engine: Arc<dyn Engine>, ears: &Ears, watcher: Arc<dyn Watcher>, cache_dir: PathBuf) -> Arc<Self> {
         let _in = rt().enter();
-        let core = Arc::new(Core { eyes: Eyes::new(engine.clone()), local: Local::new(engine.clone()), engine, bell: Bell::new(watcher), last: Mutex::default(), terms: Mutex::default(), prompts: Mutex::default(), brackets: Mutex::default(), cache: Cache::new(cache_dir), refused: Mutex::default(), front: Mutex::default() });
+        let core = Arc::new(Core { eyes: Eyes::new(engine.clone()), local: Local::new(engine.clone()), engine, bell: Bell::new(watcher), last: Mutex::default(), terms: Mutex::default(), prompts: Mutex::default(), brackets: Mutex::default(), cache: Cache::new(cache_dir), refused: Mutex::default(), limits: Mutex::default(), front: Mutex::default() });
         let _ = ears.0.set(Arc::downgrade(&core));
         core.look(false);
         core
@@ -190,10 +194,15 @@ impl Core {
             (was.peers != now.peers, Part::Peers),
             (was.pairing != now.pairing, Part::Pairing),
             (was.name != now.name, Part::Settings),
+            (moved!(accounts), Part::Usage),
+            (moved!(plans), Part::Plans),
         ] {
             if yes && tell {
                 self.bell.changed(part);
             }
+        }
+        if moved!(sessions) {
+            self.watch_limits(b);
         }
         // Aufgehoben, von welcher Seite auch immer: Die Kopien liegen unverschlüsselt da und gehen sofort, auch wenn es geschah, während die App zu war
         let bound = |x: &Last, id: &str| x.peers.iter().any(|p| p.id == id && p.status != l::PeerStatus::Removed);
@@ -202,6 +211,26 @@ impl Core {
             lock(&self.terms).retain(|id, _| l::peer_of(id) != key);
             rt().spawn_blocking(move || core.cache.forget(&key));
         }
+    }
+    /// Beginnt ein Limit neu, ändert sich drüben nichts, wohl aber `Session::state`
+    fn watch_limits(self: &Arc<Self>, s: &State) {
+        let next = |s: &State| s.sessions.iter().filter_map(|x| x.limit.as_ref()).filter(|x| x.again.is_none() && x.resets > now()).map(|x| x.resets).min();
+        let core = Arc::downgrade(self);
+        *lock(&self.limits) = next(s).map(|mut at| {
+            Leash(rt().spawn(async move {
+                loop {
+                    // In Stücken: Schläft das Gerät, bleibt diese Uhr stehen und die der Wand nicht
+                    sleep(Duration::from_millis((at - now()).clamp(5, 30_000) as u64)).await;
+                    if now() < at {
+                        continue;
+                    }
+                    let Some(c) = core.upgrade() else { return };
+                    c.bell.changed(Part::Sessions);
+                    let Some(n) = next(&c.engine.state()) else { return };
+                    at = n;
+                }
+            }))
+        });
     }
     fn changed(self: &Arc<Self>) {
         // Die Leitung meldet sich aus einem eigenen Thread, und ein wieder geöffneter Port braucht die Laufzeit
@@ -305,6 +334,11 @@ impl Client {
     async fn tell(&self, method: &'static str, args: Value) -> Outcome<()> {
         self.ask(method, args).await.map(drop)
     }
+    /// Eine ältere Werkbank wiese es nur ab, ohne zu sagen, warum
+    fn knows_plans(&self, id: &str) -> Outcome<()> {
+        let r = self.rights(id.into());
+        if r.work && !r.plan { Err(say_with("plan.needsUpdate", &[("name", &r.pc)]).into()) } else { Ok(()) }
+    }
 }
 
 #[uniffi::export]
@@ -330,7 +364,8 @@ impl Client {
     }
     /// Dieselbe Schnittstelle mit erfundenen Daten, ohne Netz. lang: „de“ oder „en“; cache_dir wie in `Options`.
     /// scene: „voll“ (oder leer) = verbunden mit drei PCs, eine Freigabe wartet, „leer“ = erster Start, „ziffern“ = mitten im Koppeln, „warten“ = hier bestätigt, drüben noch nicht, „offline“ = alles gerade weg,
-    /// „ansehen“ = nur Ansehen erlaubt, „zustaende“ = jede Art von Verbindung, auch ein Proxy mit fehlendem Zugangscode, „viele“ = 60 Projekte, 3000 Sitzungen, 5000 Assets, langer Verlauf.
+    /// „ansehen“ = nur Ansehen erlaubt, „zustaende“ = jede Art von Verbindung, auch ein Proxy mit fehlendem Zugangscode, „viele“ = 60 Projekte, 3000 Sitzungen, 5000 Assets, langer Verlauf,
+    /// „limit“ = Limit ausgeschöpft, zwei Sitzungen stehen, eine davon macht von selbst weiter, „alt“ = auf den PCs läuft eine Werkbank, die Zeitpläne, `set_go_on` und die Suche in Antworten noch nicht kennt.
     /// Zum Koppeln gilt jeder Link der Form https://…/koppeln#…; über proxy.example.org braucht er einen Zugangscode, einer, der mit „falsch“ beginnt, ist falsch, und bei „alte-app“ heißt es, diese Fassung sei zu alt
     #[uniffi::constructor]
     pub fn demo(lang: String, scene: String, cache_dir: String, watcher: Arc<dyn Watcher>) -> Arc<Self> {
@@ -446,6 +481,13 @@ impl Client {
     pub fn scripts(&self, project: String) -> Vec<Script> {
         owned(self.state().scripts.iter().filter(|x| x.project_id == project))
     }
+    /// Zeitpläne des Projekts: was als Nächstes dran ist zuerst, Ausgeschaltetes hinten. Bleiben stehen, wenn der PC weg ist
+    pub fn plans(&self, project: String) -> Vec<Plan> {
+        owned(self.state().plans.iter().filter(|x| x.project_id == project))
+    }
+    pub fn plan(&self, id: String) -> Option<Plan> {
+        self.state().plans.iter().find(|x| x.id == id).map(|x| (&**x).into())
+    }
     /// Offene Terminals dieses Projekts, auch die von Sitzungen
     pub fn terms(&self, project: String) -> Vec<TermInfo> {
         let peers = self.core.engine.peers();
@@ -463,6 +505,15 @@ impl Client {
     }
     pub fn peers(&self) -> Vec<Peer> {
         self.core.engine.peers().into_iter().map(Peer::from).collect()
+    }
+    /// Limits der Claude-Konten aller PCs, die sie zeigen. Vorne steht das Konto, das seinem Limit am nächsten ist
+    pub fn accounts(&self) -> Vec<ClaudeAccount> {
+        usage::accounts(&self.state(), &self.core.engine.peers(), now())
+    }
+    /// Tokens zwischen je zwei Grenzen (Millisekunden seit 1970, aufsteigend, 2 bis 400). peer: ganze Kennung eines PCs; ohne zählen alle zusammen
+    pub async fn usage(&self, peer: Option<String>, edges: Vec<i64>) -> Result<Usage, Fail> {
+        let engine = self.core.engine.clone();
+        while_wanted(async move { usage::usage(&*engine, peer.as_deref(), &edges).await }).await
     }
     /// Betriebssystem des PCs, von dem diese Kennung stammt, sofort und auch ohne Verbindung: Der Terminal-Baustein muss es wissen, bevor er zeichnet
     pub fn os_of(&self, id: String) -> Os {
@@ -604,6 +655,25 @@ impl Client {
         })
         .await
     }
+    /// Sucht auf allen verbundenen PCs, die es können, in Claudes Antworten: höchstens 80 Stellen, das Jüngste zuerst, wörtlich Gefundenes weiter vorne. Unter zwei Zeichen kommt nichts,
+    /// und wer nicht antwortet, fehlt einfach. Zu einer Stelle springt `history`, siehe `AnswerHit`
+    pub async fn search_answers(&self, query: String) -> Result<Vec<AnswerHit>, Fail> {
+        let Some(q) = answers::query(&query) else { return Ok(Vec::new()) };
+        let engine = self.core.engine.clone();
+        while_wanted(async move {
+            let hits: Vec<WAnswer> = parse(engine.call("searchAnswers", json!([q])).await?)?;
+            let state = engine.state();
+            let known: HashSet<&str> = state.sessions.iter().map(|s| s.id.as_str()).collect();
+            let hit = |h: WAnswer| AnswerHit { text: answers::bare(&h.text), session_id: h.session_id, at: h.at as i64, before: h.before as u64, exact: h.exact };
+            Ok(hits.into_iter().filter(|h| known.contains(h.session_id.as_str())).map(hit).collect())
+        })
+        .await
+    }
+    /// Nach dem Limit von selbst weitermachen (`Session.limit`), nur mit `Rights.plan`. Steht sie gar nicht mehr, heißt es `plan.notStopped`
+    pub async fn set_go_on(&self, session: String, on: bool) -> Result<(), Fail> {
+        self.knows_plans(&session)?;
+        self.tell("setGoOn", json!([session, on])).await
+    }
     /// Nimmt „Braucht dich“ weg. Wer nur ansehen darf, hat dort keinen Hinweis, den er wegnehmen könnte: Dann geschieht nichts
     pub async fn seen(&self, session: String) -> Result<(), Fail> {
         if !self.rights(session.clone()).work {
@@ -625,6 +695,30 @@ impl Client {
     /// Holt zurück, was mit dieser Kennung zuletzt entfernt wurde
     pub async fn undo(&self, id: String) -> Result<(), Fail> {
         self.tell("undo", json!([id])).await
+    }
+
+    /* ------------------------------------------------------------ Zeitpläne */
+
+    /// Der Satz, was an der Eingabe noch fehlt, sofort und ohne Netz. Ob der Zeitpunkt schon vorbei ist, weiß nur der PC: Dann scheitern `save_plan` und `set_plan` mit `plan.past`
+    pub fn plan_problem(&self, plan: PlanInput) -> Option<Phrase> {
+        plan::problem(&plan)
+    }
+    /// Legt an oder ändert, nur mit `Rights.plan`. Liefert die Kennung
+    pub async fn save_plan(&self, plan: PlanInput) -> Result<String, Fail> {
+        if let Some(p) = plan::problem(&plan) {
+            return Err(p.into());
+        }
+        self.knows_plans(&plan.project_id)?;
+        parse::<WId>(self.ask("savePlan", plan::args(plan)).await?).map(|x| x.id)
+    }
+    pub async fn set_plan(&self, plan: String, on: bool) -> Result<(), Fail> {
+        self.knows_plans(&plan)?;
+        self.tell("setPlan", json!([plan, on])).await
+    }
+    /// `undo` holt ihn zurück
+    pub async fn remove_plan(&self, plan: String) -> Result<(), Fail> {
+        self.knows_plans(&plan)?;
+        self.tell("removePlan", json!([plan])).await
     }
 
     /* ------------------------------------------------------------ Projekte */
@@ -826,6 +920,16 @@ struct WHit {
     session_id: String,
     text: String,
     at: f64,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WAnswer {
+    session_id: String,
+    text: String,
+    at: f64,
+    before: f64,
+    #[serde(default)]
+    exact: bool,
 }
 #[derive(Deserialize)]
 struct WFolders {

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tokio::{io::DuplexStream, sync::watch, time::{sleep, timeout}};
 use tokio_util::sync::CancellationToken;
 
-use crate::{client::*, hub::TermSink, msg::{Fail, Msg, Result}, sim::until, state::{TermExit, TermInfo}, tls::TunnelError, wire::{Lines, Torn, Wire, push}};
+use crate::{client::*, hub::TermSink, msg::{Fail, Msg, Result}, sim::{input, until}, state::{TermExit, TermInfo}, tls::TunnelError, wire::{Lines, Torn, Wire, push}};
 
 /// Der PC. Was sich an ihm ändert, erfährt die Leitung über `news`
 struct Pc {
@@ -32,6 +32,8 @@ struct Pc {
     hold: watch::Sender<bool>,
     /// Kopf `x-ab` je Anhängen, '' ohne
     from: Mutex<Vec<String>>,
+    /// Marke der Frage, die am PC gerade offen ist
+    mark: Mutex<String>,
     /// So oft wurde nach allen Terminals gefragt; so oft geht es noch schief; so lange dauert die Antwort
     asked: AtomicUsize, broken: AtomicUsize, slow: AtomicU64,
 }
@@ -39,10 +41,11 @@ impl Pc {
     fn new(tells: bool) -> Arc<Self> {
         Arc::new(Self {
             tells, ptys: Mutex::new([("t".to_owned(), Some("Prompt> ".to_owned()))].into()), share: Mutex::new((true, true)), typed: Mutex::default(), run: Mutex::default(), news: watch::Sender::new(0), lines: tokio::sync::broadcast::channel(100).0,
-            line: Mutex::default(), closed: AtomicBool::new(false), mute: AtomicBool::new(false), hold: watch::Sender::new(false), from: Mutex::default(), asked: AtomicUsize::new(0), broken: AtomicUsize::new(0), slow: AtomicU64::new(0),
+            line: Mutex::default(), closed: AtomicBool::new(false), mute: AtomicBool::new(false), hold: watch::Sender::new(false), from: Mutex::default(), mark: Mutex::default(), asked: AtomicUsize::new(0), broken: AtomicUsize::new(0), slow: AtomicU64::new(0),
         })
     }
     fn change(&self) { self.news.send_modify(|n| *n += 1); }
+    fn asks(&self, mark: &str) { *self.mark.lock().unwrap() = mark.to_owned(); self.change(); }
     fn cut(&self) { self.line.lock().unwrap().cancel(); }
     fn print(&self, id: &str, x: &str) { if let Some(Some(t)) = self.ptys.lock().unwrap().get_mut(id) { t.push_str(x); } self.change(); }
     fn share(&self, on: bool, work: bool) { *self.share.lock().unwrap() = (on, work); let _ = self.lines.send(json!({ "t": "freigabe", "x": self.granted() }).to_string()); self.change(); }
@@ -87,12 +90,13 @@ impl Pc {
                 push(&mut tx, format!("{{\"a\":{last}}}\n").into(), false).await?;
                 let mut lines = Lines::new(Response::new(r.into_body()), 5_000_000);
                 while let Some(l) = lines.next().await {
-                    let (n, method, args): (u64, String, Vec<Value>) = serde_json::from_slice(&l).unwrap();
+                    let ((n, method, args), seen) = (input(&l), serde_json::from_slice::<Value>(&l).unwrap().get(3).cloned().unwrap_or_default());
                     { let mut w = self.run.lock().unwrap(); if n <= w.1 { continue; } w.1 = n; }
                     let good = method == "viewing" || (self.has(args[0].as_str().unwrap()) && self.share.lock().unwrap().1);
-                    if good && method == "write" { self.typed.lock().unwrap().push(args[1].as_str().unwrap().to_owned()); }
+                    let other = self.tells && seen["once"] == true && seen["q"] != **self.mark.lock().unwrap();
+                    if good && !other && method == "write" { self.typed.lock().unwrap().push(args[1].as_str().unwrap().to_owned()); }
                     if self.mute.load(Relaxed) { continue; }
-                    let no = if self.tells && !good && method == "write" { format!(",\"no\":[{n}]") } else { String::new() };
+                    let no = if self.tells && !good && method == "write" { format!(",\"no\":[{n}]") } else if other { format!(",\"q\":[{n}]") } else { String::new() };
                     push(&mut tx, format!("{{\"a\":{n}{no}}}\n").into(), false).await?;
                 }
                 Ok(())
@@ -111,7 +115,7 @@ impl Pc {
                 self.from.lock().unwrap().push(from.clone().unwrap_or_default());
                 if !self.has(&id) { s.send_response(not(StatusCode::NOT_FOUND), true)?; return Ok(()); }
                 let mut at = from.and_then(|f| f.strip_prefix("feed-1:").map(|n| n.parse::<usize>().unwrap()));
-                let (mut tx, mut news, mut told) = (s.send_response(ok(), false)?, self.news.subscribe(), false);
+                let (mut tx, mut news, mut told, mut mark) = (s.send_response(ok(), false)?, self.news.subscribe(), false, at.is_none().then(String::new));
                 push(&mut tx, (json!({ if at.is_some() { "w" } else { "n" }: "feed-1" }).to_string() + "\n").into(), false).await?;
                 loop {
                     news.borrow_and_update();
@@ -123,6 +127,8 @@ impl Pc {
                     if !std::mem::replace(&mut told, true) { push(&mut tx, format!("{{\"v\":{}}}\n", all.len()).into(), false).await?; }
                     if from < all.len() { push(&mut tx, (json!({ "d": String::from_utf16(&all[from..]).unwrap() }).to_string() + "\n").into(), false).await?; }
                     at = Some(all.len());
+                    let now = self.mark.lock().unwrap().clone();
+                    if self.tells && mark.as_ref() != Some(&now) { push(&mut tx, (json!({ "q": now }).to_string() + "\n").into(), false).await?; mark = Some(now); }
                     news.changed().await.map_err(|_| Torn)?;
                 }
             }
@@ -429,6 +435,8 @@ async fn meldung_hat_eine_grenze() {
     peer.close();
 }
 
+/// Antwortet auf das, was gerade zu sehen ist
+async fn reply(peer: &Arc<Peer>, keys: &str) -> Result<tokio::time::Instant> { let seen = peer.asked("t"); peer.answer("t", keys, &seen).await }
 fn end(r: Result<tokio::time::Instant>) -> String { r.err().map(|e| e.msg.key().to_owned()).unwrap_or_default() }
 async fn seen(peer: &Arc<Peer>, pc: &Arc<Pc>, resume: bool) -> (Arc<Glass>, CancellationToken) {
     let glass = Glass::new();
@@ -443,11 +451,11 @@ async fn antwort_gilt_dem_jetzigen_bild() {
     for tells in [false, true] {
         let pc = Pc::new(tells);
         let (peer, told) = meet(&pc).await;
-        assert_eq!(end(peer.answer("t", "nie gesehen").await), "remote.errOffline");
+        assert_eq!(end(reply(&peer, "nie gesehen").await), "remote.errOffline");
         let (glass, stop) = seen(&peer, &pc, false).await;
         // Der Reihe nach hinter dem, was vorher getippt wurde, und eingereiht schon beim ersten Poll: Späteres überholt sie nicht
         drop(peer.write("t", "1"));
-        let mut job = Box::pin(peer.answer("t", "2"));
+        let mut job = Box::pin(reply(&peer, "2"));
         assert!(timeout(Duration::ZERO, &mut job).await.is_err());
         assert_eq!(why(peer.write("t", "3")).await, "");
         // Der Augenblick ist der, in dem die Quittung kam, nicht der, in dem jemand danach sieht
@@ -455,22 +463,22 @@ async fn antwort_gilt_dem_jetzigen_bild() {
         assert!(job.await.unwrap().elapsed() >= Duration::from_millis(4900));
         stop.cancel();
         wait(1000).await;
-        assert_eq!((end(peer.answer("t", "4").await), pc.typed()), (String::new(), "1234".into()), "abgehängt, das Bild war das letzte");
+        assert_eq!((end(reply(&peer, "4").await), pc.typed()), (String::new(), "1234".into()), "abgehängt, das Bild war das letzte");
         // Der Nächste sieht erst hin
         let next = Glass::new();
         peer.attach("t", next.clone(), true);
-        assert_eq!(end(peer.answer("t", "zu früh").await), "remote.errOffline");
+        assert_eq!(end(reply(&peer, "zu früh").await), "remote.errOffline");
         until("alles zu sehen", || next.said().last().is_some_and(|x| x == "da") && peer.showing("t").is_some()).await;
-        assert_eq!(end(peer.answer("t", "5").await), "");
+        assert_eq!(end(reply(&peer, "5").await), "");
         // Neue Leitung: Bis sie das Bild gebracht hat, ist auf dem Schirm noch das alte
         pc.cut();
         until("abgerissen", || !peer.connected()).await;
-        assert_eq!(end(peer.answer("t", "keine Leitung").await), "remote.errOffline");
+        assert_eq!(end(reply(&peer, "keine Leitung").await), "remote.errOffline");
         let before = next.said().len();
         until("wieder verbunden", || peer.connected()).await;
-        assert_eq!((next.said().len(), end(peer.answer("t", "altes Bild").await)), (before, "remote.errOffline".into()));
+        assert_eq!((next.said().len(), end(reply(&peer, "altes Bild").await)), (before, "remote.errOffline".into()));
         until("wieder alles zu sehen", || next.said().len() == before + 2 && peer.showing("t").is_some()).await;
-        assert_eq!(end(peer.answer("t", "6").await), "");
+        assert_eq!(end(reply(&peer, "6").await), "");
         wait(30_000).await;
         assert_eq!((pc.typed(), told.text(), glass.asked.load(Relaxed)), ("123456".into(), String::new(), 1));
         peer.close();
@@ -487,7 +495,7 @@ async fn antwort_ueberlebt_keinen_abriss() {
         pc.mute.store(true, Relaxed);
         // Ohne `sent` der Reihe nach auf einem Faden: Der PC lässt die Leitung fallen, die Antwort wird eingereiht, und erst dann merkt es diese Seite
         if !sent { pc.cut(); }
-        let job = tokio::spawn(async move { p.answer("t", "1").await });
+        let job = tokio::spawn(async move { reply(&p, "1").await });
         if sent { until("angekommen", || pc.typed() == "1").await; pc.cut(); }
         assert_eq!(end(job.await.unwrap()), want);
         pc.mute.store(false, Relaxed);
@@ -497,6 +505,30 @@ async fn antwort_ueberlebt_keinen_abriss() {
         peer.close();
     }
 }
+/// Zwei Geräte an einer Frage: Wer später kommt, trifft nicht die nächste. Auch nicht, wenn die Leitung dazwischen reißt
+#[tokio::test(start_paused = true)]
+async fn antwort_gilt_der_gesehenen_frage() {
+    let pc = Pc::new(true);
+    let (peer, told) = meet(&pc).await;
+    pc.asks("frage-1");
+    let (_glass, _stop) = seen(&peer, &pc, false).await;
+    until("Marke da", || peer.asked("t") == "frage-1").await;
+    // Am PC hat schon jemand geantwortet, und dort steht die zweite Frage. Hier weiß das noch niemand
+    let was = peer.asked("t");
+    pc.asks("frage-2");
+    until("die nächste ist zu sehen", || peer.asked("t") == "frage-2").await;
+    assert_eq!((end(peer.answer("t", "1", &was).await), pc.typed()), ("remote.errAsked".into(), String::new()));
+    assert_eq!((end(reply(&peer, "2").await), pc.typed()), (String::new(), "2".into()));
+    pc.cut();
+    until("abgerissen", || !peer.connected()).await;
+    assert_eq!(peer.asked("t"), "frage-2", "das alte Bild steht noch da");
+    pc.asks("");
+    until("wieder zu sehen, es fragt nichts mehr", || peer.showing("t").is_some() && peer.asked("t").is_empty()).await;
+    assert_eq!(end(peer.answer("t", "3", "frage-2").await), "remote.errAsked");
+    wait(1000).await;
+    assert_eq!((pc.typed(), told.text()), ("2".into(), String::new()));
+    peer.close();
+}
 /// Abgelehnt, nur ansehen, zu Ende: Es steht im Ergebnis und sonst nirgends
 #[tokio::test(start_paused = true)]
 async fn antwort_abgelehnt() {
@@ -505,16 +537,16 @@ async fn antwort_abgelehnt() {
     let (glass, _stop) = seen(&peer, &pc, false).await;
     // Unbemerkt zu Ende: Das weiß nur der PC
     let was = pc.ptys.lock().unwrap().remove("t").unwrap();
-    assert_eq!(end(peer.answer("t", "1").await), "remote.errRefused");
+    assert_eq!(end(reply(&peer, "1").await), "remote.errRefused");
     pc.ptys.lock().unwrap().insert("t".into(), was);
-    assert_eq!(end(peer.answer("t", "2").await), "");
+    assert_eq!(end(reply(&peer, "2").await), "");
     let sent = pc.run.lock().unwrap().1;
     pc.share(true, false);
     until("nur ansehen", || peer.granted().is_some_and(|g| g.level == crate::state::Level::View)).await;
-    assert_eq!(end(peer.answer("t", "3").await), "remote.errRight");
+    assert_eq!(end(reply(&peer, "3").await), "remote.errRight");
     pc.share(false, true);
     until("weg", || glass.said().last().is_some_and(|x| x == "weg")).await;
-    assert_eq!(end(peer.answer("t", "4").await), "remote.errRefused");
+    assert_eq!(end(reply(&peer, "4").await), "remote.errRefused");
     wait(1000).await;
     assert_eq!((pc.run.lock().unwrap().1, pc.typed(), told.text()), (sent, "2".into(), String::new()), "die letzten beiden gingen gar nicht hinaus");
     peer.close();
@@ -539,13 +571,13 @@ async fn antwort_geht_nicht_allein_und_nicht_zu_spaet() {
         let shown = glass.said().len();
         until("neues Bild", || glass.said().len() > shown && glass.said().last().is_some_and(|x| x == "da") && peer.showing("t").is_some()).await;
         // Sie liegt schon da, wenn mit der ersten Quittung herauskommt, dass der Pfeil verloren ist
-        let mut job = Box::pin(peer.answer("t", "\r"));
+        let mut job = Box::pin(reply(&peer, "\r"));
         assert!(timeout(Duration::from_millis(1), &mut job).await.is_err());
         pc.hold.send_replace(false);
         assert_eq!(end(job.await), "remote.errOffline", "tells {tells}");
         wait(1000).await;
         assert_eq!((pc.typed(), told.text()), (if before { "alt ↓" } else { "alt " }.into(), "↓".into()), "tells {tells}");
-        assert_eq!(end(peer.answer("t", "1").await), "", "die nächste geht wieder");
+        assert_eq!(end(reply(&peer, "1").await), "", "die nächste geht wieder");
         // Die erste Quittung der neuen Leitung lässt auf sich warten
         for wants in [true, false] {
             pc.hold.send_replace(true);
@@ -554,7 +586,7 @@ async fn antwort_geht_nicht_allein_und_nicht_zu_spaet() {
             let shown = glass.said().len();
             until("wieder da", || glass.said().len() > shown && glass.said().last().is_some_and(|x| x == "da") && peer.showing("t").is_some()).await;
             let from = tokio::time::Instant::now();
-            if wants { assert_eq!((end(peer.answer("t", "zu spät").await), from.elapsed().as_secs()), ("remote.errOffline".into(), 15)); } else { assert!(timeout(Duration::from_millis(1), peer.answer("t", "zurückgenommen")).await.is_err()); }
+            if wants { assert_eq!((end(reply(&peer, "zu spät").await), from.elapsed().as_secs()), ("remote.errOffline".into(), 15)); } else { assert!(timeout(Duration::from_millis(1), reply(&peer, "zurückgenommen")).await.is_err()); }
             pc.hold.send_replace(false);
             wait(30_000).await;
             assert!(peer.connected());

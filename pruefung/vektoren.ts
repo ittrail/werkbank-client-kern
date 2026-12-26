@@ -50,10 +50,10 @@ const PROXIES = ['proxy.example', 'https://Proxy.Example/', 'http://proxy.exampl
 
 /* Stände: Folgen von Unterschieden und was nach jedem herauskommt */
 let serial = 0;
-const T0 = 1_766_000_000_000, KIND = { sessions: 1, assets: 1, links: 1, sitebin: 1, contacts: 1, apps: 1, scripts: 1, meetings: 1 } as Record<string, number>;
+const T0 = 1_766_000_000_000, KIND = { sessions: 1, assets: 1, links: 1, sitebin: 1, contacts: 1, apps: 1, scripts: 1, meetings: 1, plans: 1 } as Record<string, number>;
 const P = (n: number, at = T0) => ({ id: `c:\\projects\\p${n}`, name: `P${n}`, root: `C:\\Projects\\p${n}`, dirs: ['D:\\x'], hue: n % 12, mark: 'P' + (n % 10), pinned: false, hidden: false, lastActivity: at });
 const MAKE: Record<string, (p: string, at: number, r: (n: number) => number) => object> = {
-  sessions: (projectId, at, r) => ({ id: `s${++serial}`, projectId, cwd: projectId, title: `Sitzung ${r(1e6)} 🙂`, icon: '✳', lastPrompt: 'mach weiter', lastActivity: at + 0.5, createdAt: at - 1000, keep: !r(9), ...(r(3) ? {} : { live: { status: 'busy', where: 'hier', startedAt: at, statusAt: at, memMB: 12.5 }, ptyId: `t${serial}`, attention: { reason: 'waiting', at } }) }),
+  sessions: (projectId, at, r) => ({ id: `s${++serial}`, projectId, cwd: projectId, title: `Sitzung ${r(1e6)} 🙂`, icon: '✳', lastPrompt: 'mach weiter', lastActivity: at + 0.5, createdAt: at - 1000, keep: !r(9), ...(r(3) ? {} : { live: { status: 'busy', where: 'hier', startedAt: at, statusAt: at, memMB: 12.5 }, ptyId: `t${serial}`, attention: { reason: 'waiting', at } }), ...(r(4) ? {} : { limit: { kind: r(2) ? 'five_hour' : 'seven_day', resets: at + r(1e6), at, ...(r(2) ? {} : { again: at + 0.5 }) } }) }),
   assets: (projectId, at, r) => ({ id: `f${++serial}`, projectId, name: `Datei ${serial}.png`, path: `${projectId}\\Datei ${serial}.png`, kind: 'image', by: 'claude', at, size: r(1e6) }),
   links: (projectId, at, r) => ({ id: `${projectId} https://a.at/${++serial}`, projectId, url: `https://a.at/${serial}`, title: `Seite ${r(99)}`, pinned: false, manual: !r(2), by: 'du', at }),
   sitebin: (projectId, at) => ({ id: `${projectId} x${++serial}`, projectId, name: `Seite ${serial}`, url: `https://x${serial}.sitebin.app/`, domains: ['a.at'], isProtected: false, hasPassword: false, editUrl: '', at, manual: false }),
@@ -61,6 +61,8 @@ const MAKE: Record<string, (p: string, at: number, r: (n: number) => number) => 
   apps: (projectId) => ({ id: String(3000 + ++serial), projectId, port: 3000 + serial, url: `http://localhost:${3000 + serial}/`, title: 'App', process: 'node.exe' }),
   scripts: (projectId) => ({ projectId, dir: `${projectId}\\${++serial}`, name: 'dev', command: 'npm run dev' }),
   meetings: (projectId, at) => ({ id: `${projectId}\\m${++serial}`, projectId, name: `Meeting ${serial}`, dir: `C:\\m${serial}`, at, durationS: 5.5, audio: [{ kind: 'mic', file: 'a_mic.mp3', offsetS: 0.2 }], videos: [], shots: [{ id: '1', file: 'screenshots/1.png', annotated: '', t: 3, description: '' }], attention: [], transcript: '', linked: true }),
+  plans: (projectId, at, r) => ({ id: `z${++serial}`, projectId, title: `Plan ${r(99)}`, prompt: 'mach\nweiter', time: '07:00', repeat: ['einmal', 'taeglich', 'werktags', 'woechentlich'][r(4)], days: r(2) ? [1, 5] : [], date: r(2) ? '2026-12-24' : '', on: !r(3), next: r(3) ? at + r(1e6) : 0,
+    runs: Array.from({ length: r(4) }, () => ({ at, result: ['ausgelassen', 'gestartet', 'verpasst', 'fehlgeschlagen'][r(4)], ...(r(2) ? {} : { sessionId: 's1' }), ...(r(2) ? {} : { why: { k: 'plan.trust', p: { dir: 'C:\\x', n: r(9) } } }) })) }),
 };
 /** Nur die Sammlungen, die d anfasst; die anderen blieben, wie sie waren */
 const only = (s: State, d: object): object => strip(Object.fromEntries([...COLLS.filter((c) => c in d).map((c) => [c, s[c]]), ['indexing', s.indexing]]));
@@ -93,13 +95,14 @@ function run(seed: number, steps: number) {
       from[c] = l;
     }
     if (!r(4)) from.indexing = r(100) / 100;
+    if (!r(3)) from.accounts = Array.from({ length: r(3) }, (_, i) => ({ id: 'ab'.repeat(4 + i), name: r(2) ? 'Team' : '', plan: 'Max', on: [''], limits: (['five_hour', 'seven_day'] as const).slice(r(2)).map((kind) => ({ kind, used: r(1000) / 10, resets: T0 + r(1e6), at: T0 - r(1e6) })) }));
   }
   return out;
 }
 /** Müll: Beide Seiten müssen dasselbe daraus machen */
-const NASTY: unknown[] = [null, 0, -1, 1e308, '', 'x', 'x'.repeat(5001), '\0', '\x1b[31m', '__proto__', [], {}, [[]], [null], true, 'file:///C:/x', 'javascript:alert(1)', ' https://a.at', '../../x', 'CON', '@aaaaaaaaaa~x', 'mailto:a@b.at', 'https://a.at/ä', 2.5, 1e15, 'http://localhost:22/', { set: 5 }, ['a', 'b'], [5, 5]];
+const NASTY: unknown[] = [null, 0, -1, 1e308, '', 'x', 'x'.repeat(5001), '\0', '\x1b[31m', '__proto__', [], {}, [[]], [null], true, 'file:///C:/x', 'javascript:alert(1)', ' https://a.at', '../../x', 'CON', '@aaaaaaaaaa~x', 'mailto:a@b.at', 'https://a.at/ä', 2.5, 1e15, 'http://localhost:22/', { set: 5 }, ['a', 'b'], [5, 5], '23:59', '24:00', '2026-13-99', 'plan.past', [{ k: 'plan.past' }], [{ at: 1, why: { k: 'usage.x', p: { a: 1, b: [], 'c d': 2 } } }], { k: 'nix.da' }, { kind: 'five_hour', resets: 5 }];
 function junk(seed: number, n: number) {
-  const r = dice(seed), out: object[] = [], FIELDS = ['id', 'projectId', 'url', 'name', 'live', 'root', 'audio', 'at', 'port', 'title', 'hue', 'dirs', 'status', 'attention', 'domains', 'file', 'kind', 'by', 'lastActivity', 'keep'];
+  const r = dice(seed), out: object[] = [], FIELDS = ['id', 'projectId', 'url', 'name', 'live', 'root', 'audio', 'at', 'port', 'title', 'hue', 'dirs', 'status', 'attention', 'domains', 'file', 'kind', 'by', 'lastActivity', 'keep', 'limit', 'resets', 'again', 'time', 'repeat', 'days', 'date', 'on', 'next', 'runs', 'result', 'why', 'k', 'p'];
   const make = (depth: number): unknown => { const k = r(5); return depth > 3 || k < 2 ? NASTY[r(NASTY.length)] : k === 2 ? Array.from({ length: r(4) }, () => make(depth + 1)) : Object.fromEntries(Array.from({ length: r(6) }, () => [FIELDS[r(FIELDS.length)], make(depth + 1)])); };
   let there = blank();
   for (let i = 0; i < n; i++) {
@@ -113,11 +116,15 @@ function junk(seed: number, n: number) {
 const K = 'abcdefghij', L = 'bcdefghijk', far = (id: string, k = K): string => `@${k}~${id}`;
 const CALLS: [string, unknown[]][] = [
   ['openSession', [{ sessionId: far('s1'), cols: 80, rows: 24 }]], ['openSession', [{ sessionId: far('s1'), prompt: 'x', cols: 80, rows: 24, evil: 1 }]], ['openSession', [{ sessionId: far('s1'), cols: 1, rows: 24 }]], ['park', [[far('a'), far('b', L), far('c')]]], ['history', [far('s1')]], ['history', [far('s1'), 500]], ['history', [far('s1'), null]],
-  ['search', ['wort']], ['moveSession', [far('s'), far('p', L)]], ['moveSession', [far('s'), far('p')]], ['updateProject', [far('p'), { name: 'Neu', hue: 3 }]], ['folders', [{ peerId: K + 'x'.repeat(42) }, 'C:\\']], ['folders', [{ projectId: far('p') }, 'C:\\']], ['createProject', [{ name: 'X', root: far('C:\\Projects\\x') }]],
+  ['usage', [K + 'x'.repeat(42), [1, 2.5, 3]]], ['usage', [K + 'x'.repeat(42), Array.from({ length: 401 }, (_, i) => i)]], ['usage', [K + 'x'.repeat(42), ['x']]], ['search', ['wort']], ['searchAnswers', ['wort']], ['setGoOn', [far('s'), true]], ['setGoOn', [far('s'), 1]], ['setPlan', [far('z'), false]], ['removePlan', [far('z')]],
+  ...[{}, { id: far('z') }, { id: far('z', L) }, { time: '24:00' }, { repeat: 'nie' }, { days: [0] }, { days: [1, 2, 3, 4, 5, 6, 7, 1] }, { date: 'x'.repeat(11) }, { on: 1 }, { title: 'x'.repeat(201) }, { days: undefined, date: undefined }].map((x) => ['savePlan', [{ projectId: far('p'), title: '', prompt: 'x\ny', time: '07:00', repeat: 'woechentlich', days: [1, 7], date: '', on: true, ...x }]] as [string, unknown[]]),
+  ['moveSession', [far('s'), far('p', L)]], ['moveSession', [far('s'), far('p')]], ['updateProject', [far('p'), { name: 'Neu', hue: 3 }]], ['folders', [{ peerId: K + 'x'.repeat(42) }, 'C:\\']], ['folders', [{ projectId: far('p') }, 'C:\\']], ['createProject', [{ name: 'X', root: far('C:\\Projects\\x') }]],
   ['saveLink', [{ projectId: far('p'), url: 'a.at/x' }]], ['saveLink', [{ id: far('l'), projectId: far('p'), url: 'javascript:alert(1)' }]], ['saveLink', [{ projectId: far('p'), url: 'http://a.at', title: 'T' }]], ['saveContact', [{ id: '', projectId: far('p'), name: 'N', role: '', company: '', email: '', phone: '', note: 'a\nb' }]], ['assetFile', [far('a'), far('s')]], ['assetFile', [far('a')]], ['setKeep', [far('s'), 'ja']], ['pinLink', [far('l'), true]], ['renameMeeting', [far('m'), 'x'.repeat(256)]],
 ];
 const calls = CALLS.map(([method, args]) => ({ method, args, r: code(() => split(method, args, [K, L]).filter((c) => c.peer).map((c) => ({ peer: c.peer, args: JSON.parse(JSON.stringify(c.args)) })).sort((x, y) => (x.peer < y.peer ? -1 : 1))) }));
 const REPLIES: [string, unknown][] = [
+  ['usage', { since: 5, ready: 2, bars: [[1, 2, 3, 4, 5, 6], ['x', -1]], projects: [{ id: '', name: '', sum: [1] }, { id: 'p', name: 'P', sum: [1, 2, 3, 4, 5], evil: 1 }], sessions: [{ id: '', projectId: '', title: '', sum: [] }, { id: 's', projectId: 'p', title: 'S', sum: [1e300] }], models: [{ model: 'm', sum: [1] }] }], ['usage', { since: 5 }], ['usage', null],
+  ['searchAnswers', [{ sessionId: 's', text: 'a\x1bb', at: 5, before: 0, exact: true }, { sessionId: 's', text: 'x'.repeat(600), at: 5, before: 2.4, exact: 1 }, { sessionId: '', text: 'x', at: 1, before: 1 }, { text: 'x' }, null]], ['searchAnswers', {}], ['savePlan', { ok: true, id: 'z' }], ['savePlan', { ok: true }], ['setPlan', { ok: true, x: 1 }], ['setGoOn', { ok: true }], ['setGoOn', null],
   ['openSession', { ok: true, ptyId: 'p1', x: 1 }], ['openSession', { ok: true, ptyId: 'p1', pasted: true }], ['openSession', { ok: true, ptyId: 'p1', pasted: 5 }], ['openSession', { ok: true }], ['openSession', 5], ['newSession', { ok: true, ptyId: 'p', sessionId: 's' }], ['history', { turns: [{ role: 'du', text: 'a\x1bb', at: 5 }, { role: 'x', text: 5 }, null], before: 0 }], ['history', {}], ['folders', { dir: 'C:\\', parent: '', dirs: ['a\x1b', 5] }], ['createProject', 'c:\\x'], ['createProject', ''], ['cwds', ['a', 5, 'b']], ['cwds', null], ['sitePassword', 'g\x07h'], ['removeMeeting', true], ['removeMeeting', 1], ['assetText', 'a\x1b'],
 ];
 const replies = REPLIES.map(([method, value]) => ({ method, value, r: code(() => merge(method, [{ peer: K, value }])) }));

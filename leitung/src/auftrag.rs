@@ -4,11 +4,11 @@ use std::{sync::{Arc, Mutex, atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed
 use bytes::Bytes;
 use h2::{RecvStream, server::SendResponse};
 use http::{Request, Response};
-use serde_json::{Value, json};
+use serde_json::json;
 use tokio::{io::DuplexStream, sync::{Notify, watch}, time::{Instant, sleep, timeout}};
 use tokio_util::sync::CancellationToken;
 
-use crate::{client::*, hub::Submitted::{self, *}, msg::{Msg, Result}, state::{TermExit, TermInfo}, wire::{Lines, Torn, Wire, push}};
+use crate::{client::*, hub::Submitted::{self, *}, msg::{Msg, Result}, sim::input, state::{TermExit, TermInfo}, wire::{Lines, Torn, Wire, push}};
 
 /// Wann am PC die Freigabe aufgeht
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -96,7 +96,7 @@ impl Pc {
                 push(&mut tx, format!("{{\"a\":{last}}}\n").into(), false).await.ok()?;
                 let mut lines = Lines::new(Response::new(r.into_body()), 1_000_000);
                 while let Some(l) = lines.next().await {
-                    let (n, method, args): (u64, String, Vec<Value>) = serde_json::from_slice(&l).unwrap();
+                    let (n, method, args) = input(&l);
                     if n <= self.run.lock().unwrap().1 { continue; }
                     self.run.lock().unwrap().1 = n;
                     if method == "write" {

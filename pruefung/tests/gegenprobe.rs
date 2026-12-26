@@ -249,6 +249,39 @@ async fn auftrag_erteilt_keine_freigabe() {
     until("nur ansehen", async || said(phone.hub.submit(&t, "x").await) == "remote.errRight").await;
 }
 
+/// Zwei Handys sehen dieselbe Frage und antworten fast gleichzeitig. Drüben entscheidet der echte Wächter der Werkbank: Die zweite Taste trifft keine Frage, die ihr Handy noch nicht zeigt
+#[tokio::test(flavor = "multi_thread")]
+async fn zwei_handys_eine_frage() {
+    let (other, one) = pair("w.ALL").await;
+    if other.js("return w.asks").await != true { return; }
+    let two = Phone::new();
+    two.pair(&other, "a", "w.ALL").await;
+    two.connected().await;
+    other.js("w.a.term('c', 'laden', 's1')").await;
+    let (a, b, first, second) = (one.tag("c"), two.tag("c"), Arc::new(Screen::default()), Arc::new(Screen::default()));
+    let _seen = (one.hub.attach(&a, first.clone(), false), two.hub.attach(&b, second.clone(), false));
+    let said = |r: Result<tokio::time::Instant>| r.map_or_else(|e| e.msg.key().to_owned(), |_| String::new());
+    let typed = async || other.js("return w.a.ptys.get('c').typed").await.as_str().unwrap().to_owned();
+    until("beide sehen zu", async || other.js("return w.a.ptys.get('c').sinks.size").await == 2).await;
+    other.js("w.a.question('c', 1)").await;
+    until("Frage 1 auf beiden", async || !one.hub.asked(&a).is_empty() && !two.hub.asked(&b).is_empty()).await;
+    assert!(first.text().contains("Frage 1?") && second.text().contains("Frage 1?"), "die Marke kommt erst mit dem Bild");
+    let (mine, late) = (one.hub.asked(&a), two.hub.asked(&b));
+    assert_eq!(said(one.hub.answer(&a, "1", &mine).await), "");
+    // Claude hat die erste Antwort noch nicht verarbeitet, dann steht schon die nächste Frage da
+    assert_eq!(said(two.hub.answer(&b, "2", &late).await), "remote.errAsked");
+    assert_eq!(said(one.hub.answer(&a, "3", &mine).await), "remote.errAsked", "zweimal getippt");
+    other.js("w.a.question('c', 2)").await;
+    assert_eq!((said(two.hub.answer(&b, "4", &late).await), typed().await), ("remote.errAsked".into(), "1".into()));
+    until("Frage 2 auf beiden", async || one.hub.asked(&a) != mine && two.hub.asked(&b) != late && !one.hub.asked(&a).is_empty() && !two.hub.asked(&b).is_empty()).await;
+    let (old, now) = (one.hub.asked(&a), two.hub.asked(&b));
+    assert_eq!((said(two.hub.answer(&b, "5", &now).await), typed().await), (String::new(), "15".into()));
+    other.js("w.a.question('c', 0)").await;
+    until("keine Frage mehr", async || one.hub.asked(&a).is_empty() && two.hub.asked(&b).is_empty()).await;
+    assert_eq!((said(one.hub.answer(&a, "6", &old).await), typed().await), ("remote.errAsked".into(), "15".into()));
+    assert!(!one.seen.said("remote.errAsked") && !two.seen.said("remote.errAsked"), "das Ergebnis sagt alles");
+}
+
 /// Reißt die Leitung irgendwo im Auftrag, kommt er höchstens einmal an, und „abgeschickt“ heißt es nur, wenn das Enter drüben ist
 #[tokio::test(flavor = "multi_thread")]
 async fn auftrag_ueber_abrisse() {

@@ -57,5 +57,9 @@
   "closeOtherTabs": "Andere Tabs schließen",
   "splitRight": "Nach rechts teilen",
   "toBoard": "Zur Tafel",
-  "sending": "Wird übertragen …"
+  "sending": "Wird übertragen …",
+  "plans": "Zeitpläne",
+  "statusLimit": "am Limit bis {when}",
+  "statusLimitOver": "steht, das Limit ist wieder frei",
+  "statusGoesOn": "macht ab {when} weiter"
 }

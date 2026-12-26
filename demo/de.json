@@ -1103,6 +1103,142 @@
     "transcript": "",
     "linked": false
    }
+  ],
+  "plans": [
+   {
+    "id": "@bbbbbbbbbb~z4",
+    "projectId": "@bbbbbbbbbb~/srv/fuhrpark",
+    "title": "Tourenplan für morgen",
+    "prompt": "Schlag die Touren für morgen vor und achte auf die Ruhezeiten.",
+    "time": "16:00",
+    "repeat": "taeglich",
+    "days": [],
+    "date": "",
+    "on": true,
+    "next": 0,
+    "runs": [
+     {
+      "at": -75600000,
+      "result": "gestartet"
+     }
+    ]
+   },
+   {
+    "id": "@eeeeeeeeee~z1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "title": "Störmeldungen der Nacht",
+    "prompt": "Fass die Störmeldungen seit gestern 18 Uhr zusammen, je Stütze ein Absatz, und leg das Ergebnis als Markdown in berichte ab.",
+    "time": "06:30",
+    "repeat": "werktags",
+    "days": [],
+    "date": "",
+    "on": true,
+    "next": 0,
+    "runs": [
+     {
+      "at": -93600000,
+      "result": "gestartet",
+      "sessionId": "@eeeeeeeeee~demo-1"
+     },
+     {
+      "at": -180000000,
+      "result": "ausgelassen",
+      "why": {
+       "k": "plan.stillRunning"
+      }
+     }
+    ]
+   },
+   {
+    "id": "@eeeeeeeeee~z2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "title": "Abhängigkeiten prüfen",
+    "prompt": "Sieh nach veralteten Paketen, aktualisiere nur Fehlerbehebungen und lass die Tests laufen.",
+    "time": "07:00",
+    "repeat": "woechentlich",
+    "days": [
+     1,
+     4
+    ],
+    "date": "",
+    "on": true,
+    "next": 0,
+    "runs": [
+     {
+      "at": -259200000,
+      "result": "verpasst"
+     }
+    ]
+   },
+   {
+    "id": "@eeeeeeeeee~z3",
+    "projectId": "@eeeeeeeeee~c:\\projects\\lagerwaage",
+    "title": "Waage gegen Prüfgewicht",
+    "prompt": "Vergleiche die Messwerte der Woche mit dem Prüfgewicht.",
+    "time": "18:15",
+    "repeat": "taeglich",
+    "days": [],
+    "date": "",
+    "on": false,
+    "next": 0,
+    "runs": [
+     {
+      "at": -432000000,
+      "result": "fehlgeschlagen",
+      "sessionId": "@eeeeeeeeee~demo-17",
+      "why": {
+       "k": "plan.trust"
+      }
+     }
+    ]
+   }
+  ],
+  "accounts": [
+   {
+    "id": "a1a1a1a1a1a1a1a1",
+    "name": "",
+    "plan": "Max",
+    "on": [
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "limits": [
+     {
+      "kind": "five_hour",
+      "used": 42,
+      "resets": 8040000,
+      "at": -60000
+     },
+     {
+      "kind": "seven_day",
+      "used": 61,
+      "resets": 259200000,
+      "at": -60000
+     }
+    ]
+   },
+   {
+    "id": "b2b2b2b2b2b2b2b2",
+    "name": "Atelier Nora",
+    "plan": "Team",
+    "on": [
+     "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+    ],
+    "limits": [
+     {
+      "kind": "five_hour",
+      "used": 86,
+      "resets": 3000000,
+      "at": -240000
+     },
+     {
+      "kind": "seven_day",
+      "used": 30,
+      "resets": 432000000,
+      "at": -240000
+     }
+    ]
+   }
   ]
  },
  "peers": [
@@ -1116,8 +1252,15 @@
    "proxy": "https://proxy.example.com",
    "granted": {
     "projects": "alle",
-    "level": "arbeiten"
-   }
+    "level": "arbeiten",
+    "limits": true
+   },
+   "can": [
+    "submit",
+    "verbrauch",
+    "antworten",
+    "plan"
+   ]
   },
   {
    "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -1129,8 +1272,15 @@
    "proxy": "https://proxy.example.com",
    "granted": {
     "projects": "alle",
-    "level": "arbeiten"
+    "level": "arbeiten",
+    "limits": true
    },
+   "can": [
+    "submit",
+    "verbrauch",
+    "antworten",
+    "plan"
+   ],
    "system": "linux"
   },
   {
@@ -1156,7 +1306,8 @@
    "proxy": "https://proxy.example.com",
    "granted": {
     "projects": "auswahl",
-    "level": "lesen"
+    "level": "lesen",
+    "limits": true
    }
   }
  ],

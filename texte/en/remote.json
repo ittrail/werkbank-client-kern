@@ -64,6 +64,7 @@
   "errOffline": "{name} can’t be reached right now.",
   "errLost": "The connection to {name} dropped in the middle of this. Check whether it still got through.",
   "errAsks": "A question is open there, or Claude isn’t ready yet. Nothing was pasted or sent.",
+  "errAsked": "There’s a different question by now, or none. Take a look, then answer again.",
   "errPasted": "The text is in the input box but hasn’t been sent. Please check the terminal, there may be a question open.",
   "errFailed": "That didn’t work on the PC.",
   "errSlow": "The PC isn’t answering. It may be busy.",

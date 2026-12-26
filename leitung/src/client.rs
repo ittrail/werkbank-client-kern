@@ -110,7 +110,7 @@ impl Since {
 impl Unsaid {
     /// Terminal und Text
     fn typed(&self) -> Option<(String, String)> { if self.write { self.text() } else { None } }
-    fn text(&self) -> Option<(String, String)> { serde_json::from_slice::<(u64, String, (String, String))>(&self.line).ok().map(|x| x.2) }
+    fn text(&self) -> Option<(String, String)> { let v: Value = serde_json::from_slice(&self.line).ok()?; Some((v[2][0].as_str()?.to_owned(), v[2][1].as_str()?.to_owned())) }
 }
 /// Was über einzelne Terminals zuletzt kam, je Kennung; None = zu Ende
 type News = BTreeMap<String, Option<TermInfo>>;
@@ -140,12 +140,14 @@ fn note(all: &mut Vec<(String, String, u64)>, pty: String, text: &str) {
     x.1.push_str(&text[..text.floor_char_boundary(MAX_TOLD.saturating_sub(x.1.len()))]);
     x.2 += text.chars().count() as u64;
 }
-/// Quittung der anderen Seite: bis zu welcher Eingabe sie ist und welche davon sie ablehnte, weil es das Terminal nicht mehr gibt oder es nicht mehr freigegeben ist. Bis 1.1.x schluckt sie das still
-struct Ack { a: u64, no: Vec<u64> }
+/// Quittung der anderen Seite: bis zu welcher Eingabe sie ist und welche davon sie ablehnte. no: Es gibt das Terminal nicht mehr, oder es ist nicht mehr freigegeben; bis 1.1.x schluckt sie das still.
+/// q: Es hätte eine Frage beantwortet, die hier noch nicht zu sehen war; bis 1.2.x prüft sie das nicht
+struct Ack { a: u64, no: Vec<u64>, q: Vec<u64> }
 impl Ack {
     fn read(line: &[u8]) -> Option<Self> {
         let v = serde_json::from_slice::<Value>(line).ok()?;
-        Some(Self { a: v["a"].as_u64()?, no: v["no"].as_array().map(|n| n.iter().filter_map(Value::as_u64).collect()).unwrap_or_default() })
+        let list = |k: &str| v[k].as_array().map(|n| n.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
+        Some(Self { a: v["a"].as_u64()?, no: list("no"), q: list("q") })
     }
 }
 #[derive(Default)]
@@ -162,6 +164,8 @@ impl Input {
 struct Inner {
     status: PeerStatus,
     granted: Option<Granted>,
+    /// Was ihre Werkbank kann, über das Erste hinaus; bleibt stehen, bis sie es neu sagt
+    can: Vec<String>,
     there: There,
     /// zählt jede Nachricht des Proxys dazu, ob sie da ist
     heard: u64,
@@ -197,6 +201,8 @@ struct Inner {
     away: HashSet<String>,
     /// Auf dieser Leitung war zuletzt alles zu sehen, was es gab. Bleibt nach dem Abhängen stehen: Wer antwortet und geht, meinte das Bild von eben
     shown: HashMap<String, Weak<Session>>,
+    /// Marke der Frage, die zuletzt zu sehen war, je Terminal; siehe [`Peer::asked`]
+    marks: HashMap<String, String>,
     input: Input,
     /// Aufträge je Terminal nacheinander, sonst stünde der Text des einen vor dem Enter des anderen
     turns: HashMap<String, Arc<tokio::sync::Mutex<()>>>,
@@ -233,8 +239,8 @@ impl Peer {
         let p = Arc::new(Self {
             on, rt: rt.clone(), live: watch::Sender::new(None), now: Notify::new(), typed: Notify::new(), said: Notify::new(), moved: watch::Sender::new(0), since: Mutex::default(), dead: CancellationToken::new(), run: b64(&random::<12>()),
             s: Mutex::new(Inner {
-                status: PeerStatus::Offline, granted, there: There::No, heard: 0, tries: 0, tried: None, urgent: false, waiting: 0, denied: false, busy: false, paused: false, refused: false, torn: None, stood: None, missed: vec![], last_seen, state, indexing: 1.0, hold: None,
-                readers: HashMap::new(), sizes: HashMap::new(), late: false, over: HashMap::new(), away: HashSet::new(), shown: HashMap::new(), input: Input::default(), turns: HashMap::new(),
+                status: PeerStatus::Offline, granted, can: vec![], there: There::No, heard: 0, tries: 0, tried: None, urgent: false, waiting: 0, denied: false, busy: false, paused: false, refused: false, torn: None, stood: None, missed: vec![], last_seen, state, indexing: 1.0, hold: None,
+                readers: HashMap::new(), sizes: HashMap::new(), late: false, over: HashMap::new(), away: HashSet::new(), shown: HashMap::new(), marks: HashMap::new(), input: Input::default(), turns: HashMap::new(),
             }),
         });
         rt.spawn(p.clone().live());
@@ -247,6 +253,7 @@ impl Peer {
     pub fn standing(&self) -> bool { self.session().is_some_and(|l| !l.end.is_cancelled()) }
     pub fn status(&self) -> PeerStatus { self.lock().status }
     pub fn granted(&self) -> Option<Granted> { self.lock().granted }
+    pub fn can(&self) -> Vec<String> { self.lock().can.clone() }
     pub fn state(&self) -> Arc<State> { self.lock().state.clone() }
     pub fn indexing(&self) -> f64 { self.lock().indexing }
     pub fn doubted(&self) -> bool { self.lock().there == There::Doubted }
@@ -415,8 +422,11 @@ impl Peer {
         let version = hello["version"].as_str().map(|v| cut(v, 40)).unwrap_or_default().to_owned();
         self.on.hello(hello["name"].as_str().unwrap_or_default(), &version, Some(hello["system"].as_str().unwrap_or_default()));
         if hello["protocol"].as_u64() != Some(PROTOCOL) { return Err(NoLine::Versions); }
+        let word = |s: &&str| (1..=40).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        let can: Vec<String> = hello["can"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(word).take(50).map(str::to_owned).collect();
+        if can.iter().any(|x| x == "submit") { l.submits.store(true, Relaxed); }
+        if std::mem::replace(&mut self.lock().can, can.clone()) != can { self.on.change(); }
         self.grant(&hello["granted"]);
-        if hello["can"].as_array().is_some_and(|c| c.iter().any(|x| x == "submit")) { l.submits.store(true, Relaxed); }
         // Der erste ganze Stand darf dauern, solange etwas kommt: Über ein schwaches Netz sind ein paar Megabyte mehr als eine halbe Minute. Kommt nichts mehr, gibt read_stand auf
         let (tx, rx) = oneshot::channel();
         self.rt.spawn(self.clone().stand(l.clone(), version, tx));
@@ -427,7 +437,7 @@ impl Peer {
     fn grant(&self, g: &Value) {
         let level = if g["level"] == "arbeiten" { state::Level::Work } else { state::Level::View };
         let projects = match g["projects"].as_str() { Some("alle") => state::Shared::All, Some("auswahl") => state::Shared::Some, _ => state::Shared::None };
-        let new = Some(Granted { projects, level });
+        let new = Some(Granted { projects, level, limits: g["limits"].as_bool() });
         let old = std::mem::replace(&mut self.lock().granted, new);
         if old == new { return; }
         self.moved.send_modify(|n| *n += 1);
@@ -605,8 +615,8 @@ impl Peer {
     /// write, resize und viewing in genau dieser Reihenfolge. Was bei einem Abriss offen ist, kommt nach dem Wiederverbinden, aber nichts Altes und nichts doppelt.
     pub fn input(&self, method: &str, args: Value) -> oneshot::Receiver<Result<()>> { self.queue(method, args, None) }
     /// only: Es gilt nur auf dieser Leitung
-    fn queue(&self, method: &str, args: Value, only: Option<&Arc<Session>>) -> oneshot::Receiver<Result<()>> { self.enqueue(method, args, only, None) }
-    fn enqueue(&self, method: &str, args: Value, only: Option<&Arc<Session>>, read: Option<Arc<OnceLock<Instant>>>) -> oneshot::Receiver<Result<()>> {
+    fn queue(&self, method: &str, args: Value, only: Option<&Arc<Session>>) -> oneshot::Receiver<Result<()>> { self.enqueue(method, args, only, None, None) }
+    fn enqueue(&self, method: &str, args: Value, only: Option<&Arc<Session>>, read: Option<Arc<OnceLock<Instant>>>, seen: Option<Value>) -> oneshot::Receiver<Result<()>> {
         let (tell, rx) = oneshot::channel();
         let mut s = self.lock();
         let up = self.connected();
@@ -615,7 +625,8 @@ impl Peer {
         let soon = !s.refused && s.torn.is_some_and(|t| t.elapsed() < INPUT_AGE);
         if self.dead.is_cancelled() || s.paused || !(up || soon || s.status == PeerStatus::Connected) { drop(s); let _ = tell.send(Err(self.failed("remote.errOffline"))); return rx; }
         let n = s.input.count + 1;
-        let line = Bytes::from(json!([n, method, args]).to_string() + "\n");
+        // Eine ältere Werkbank überliest das Vierte
+        let line = Bytes::from(seen.map_or_else(|| json!([n, method, args]), |q| json!([n, method, args, q])).to_string() + "\n");
         // So viel unbestätigte Eingabe heißt: Drüben hört niemand mehr zu
         if s.input.held + line.len() > MAX_UNSAID { let _ = tell.send(Err(Fail::new("remote.errSlow"))); return rx; }
         s.input.count = n;
@@ -631,7 +642,7 @@ impl Peer {
         let mut rest = text;
         loop {
             let part = cut(rest, 200_000);
-            let mut last = self.input("write", json!([pty, part]));
+            let mut last = self.enqueue("write", json!([pty, part]), None, None, Some(json!({ "q": self.asked(pty) })));
             // Abgelehnt: Der Rest geht dann auch nicht mehr hinaus, sonst käme die Mitte eines Textes an
             if let Ok(Err(e)) = last.try_recv() { return self.miss(pty, rest, e); }
             rest = &rest[part.len()..];
@@ -649,6 +660,8 @@ impl Peer {
         let _ = tell.send(Err(why));
         rx
     }
+    /// Marke der Frage, die hier in diesem Terminal zuletzt zu sehen war, '' = keine. Mit ihr lehnt der PC ab, was inzwischen einer anderen gälte (src/kern/fragen.ts in der Werkbank)
+    pub fn asked(&self, pty: &str) -> String { self.lock().marks.get(pty).cloned().unwrap_or_default() }
     /// Dieses Terminal ist zu Ende oder drüben gerade nicht zu haben. Eine ältere Werkbank sagte zu Getipptem dort nichts
     fn gone(&self, pty: &str) -> bool { let s = self.lock(); s.over.contains_key(pty) || s.away.contains(pty) }
     /// Warum sie eine Eingabe nicht annimmt. Ob es das Terminal nicht mehr gibt oder es nicht mehr freigegeben ist, sagt sie mit Absicht nicht
@@ -700,12 +713,13 @@ impl Peer {
     /// first: Es ist die erste Quittung auf dieser Leitung
     fn acked(self: &Arc<Self>, ack: Ack, first: Option<&Session>) {
         let (mut done, mut gone, mut barred, mut alone, now) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Instant::now());
+        let mut other = Vec::new();
         {
             let mut s = self.lock();
             let looks = s.granted.is_some_and(|g| g.level == state::Level::View);
             let lately = s.stood.is_some_and(|t| t.age() < GRACE);
             let i = &mut s.input;
-            while i.unsaid.front().is_some_and(|u| u.n <= ack.a) { if let Some(u) = i.unsaid.pop_front() { if ack.no.contains(&u.n) { barred.push(u) } else { done.push(u) } } }
+            while i.unsaid.front().is_some_and(|u| u.n <= ack.a) { if let Some(u) = i.unsaid.pop_front() { if ack.no.contains(&u.n) { barred.push(u) } else if ack.q.contains(&u.n) { other.push(u) } else { done.push(u) } } }
             if let Some(l) = first {
                 // Kennt die andere Seite unseren Lauf nicht mehr, weiß niemand, ob das schon Geschickte noch ankam: nicht wiederholen, sondern melden
                 let (forgot, old, sent) = (ack.a == 0 && i.sent > 0, i.unsaid.iter().any(|u| u.at.age() > INPUT_AGE), i.sent);
@@ -734,6 +748,10 @@ impl Peer {
             // Auf eine Shell, die eben zu Ende ging, kommt je Taste eine Absage: gebündelt melden
             if let Some((pty, text)) = u.typed() { drop(self.miss(&pty, &text, self.barred())); }
             if let Some(t) = u.tell { let _ = t.send(Err(self.barred())); }
+        }
+        for u in other {
+            if let Some((pty, text)) = u.typed() { drop(self.miss(&pty, &text, Fail::new("remote.errAsked"))); }
+            if let Some(t) = u.tell { let _ = t.send(Err(Fail::new("remote.errAsked"))); }
         }
         self.said.notify_waiters();
         self.give_up(gone);
@@ -774,12 +792,13 @@ impl Peer {
     /// Eingereiht ist sie vor dem ersten `await`, hinter allem, was vorher getippt wurde. Ok heißt: Der PC hat sie geschrieben, und diese Quittung wurde hier in dem Augenblick gelesen. Eine Werkbank bis
     /// 1.1.x quittiert auch, was sie nicht angenommen hat. `remote.errLost`: Niemand weiß, ob sie ankam. Alles andere heißt, dass sie nicht ankam. Über `unsent` kommt davon nichts.
     /// Wer den Aufruf fallen lässt, nimmt sie zurück, solange sie noch nicht hinaus ist.
-    pub async fn answer(self: &Arc<Self>, pty: &str, data: &str) -> Result<Instant> {
+    /// seen: die Marke aus [`Peer::asked`], als der Mensch die Taste drückte. Fragt der PC inzwischen etwas anderes oder nichts mehr, kommt `remote.errAsked`
+    pub async fn answer(self: &Arc<Self>, pty: &str, data: &str, seen: &str) -> Result<Instant> {
         if self.gone(pty) || self.granted().is_some_and(|g| g.level == state::Level::View) { return Err(self.barred()); }
         if data.len() > 200_000 { return Err(Fail::new("remote.errFailed")); }
         let read = Arc::new(OnceLock::new());
         let l = self.showing(pty).ok_or_else(|| self.failed("remote.errOffline"))?;
-        let mut told = self.enqueue("write", json!([pty, data]), Some(&l), Some(read.clone()));
+        let mut told = self.enqueue("write", json!([pty, data]), Some(&l), Some(read.clone()), Some(json!({ "q": seen, "once": true })));
         let r = match timeout(INPUT_AGE, &mut told).await {
             Ok(r) => r,
             // Drüben nimmt niemand etwas ab. Was noch hier liegt, bleibt hier; was hinaus ist, holt niemand zurück, und dann zählt nur noch die Quittung oder das Ende der Leitung
@@ -959,7 +978,7 @@ impl Peer {
     /// None = abgerissen
     async fn read_term(&self, l: &Arc<Session>, r: &Reader, at: &mut Place, half: &mut Joiner, tx: &mpsc::Sender<Show>) -> Option<Over> {
         #[derive(Deserialize)]
-        struct Line<'a> { #[serde(borrow, default)] d: Option<&'a RawValue>, #[serde(borrow, default)] s: Option<&'a RawValue>, #[serde(borrow, default)] n: Option<&'a RawValue>, #[serde(borrow, default)] v: Option<&'a RawValue>, #[serde(borrow, default)] e: Option<&'a RawValue> }
+        struct Line<'a> { #[serde(borrow, default)] d: Option<&'a RawValue>, #[serde(borrow, default)] s: Option<&'a RawValue>, #[serde(borrow, default)] n: Option<&'a RawValue>, #[serde(borrow, default)] v: Option<&'a RawValue>, #[serde(borrow, default)] e: Option<&'a RawValue>, #[serde(borrow, default)] q: Option<&'a RawValue> }
         // Lang ist hier nur der Text; alles andere sind ein paar Zeichen
         let small = |x: Option<&RawValue>| x.map(RawValue::get).filter(|x| x.len() < 200).and_then(|x| serde_json::from_str::<Value>(x).ok());
         let mut q = Request::get(format!("https://werkbank/terminal/{}", encode(&r.pty)));
@@ -1014,6 +1033,7 @@ impl Peer {
                 past = Past::unknown();
             } else if let Some(v) = small(x.v).as_ref().and_then(Value::as_u64) {
                 if matches!(past, Past::Quiet(..)) { past = Past::Till(v, Instant::now()); }
+            } else if let Some(q) = small(x.q).as_ref().and_then(Value::as_str) { say(Show::Asks(q.to_owned()));
             } else if let Some(e) = small(x.e).as_ref().and_then(Value::as_f64) { return Some(Over::Ended(e as i64)); }
             past.heard();
             if matches!(past, Past::Till(end, _) if at.pos + half.open() >= end) { say(Show::Caught(Arc::downgrade(l))); past = Past::Over; }
@@ -1122,7 +1142,7 @@ fn encode(s: &str) -> String {
 /// Bis hierher ist alles gezeigt. Gezählt wird in UTF-16-Einheiten, eine Größe zählt 1.
 #[derive(Clone, Default)]
 struct Place { id: String, pos: u64 }
-enum Show { Fresh(String), Text(String, u64, OwnedSemaphorePermit), Size(Option<(u16, u16)>), /** ohne Neuanfang geht es weiter */ Resumed, /** Ende des Verlaufs, auf dieser Leitung */ Caught(Weak<Session>), Away, End(i64) }
+enum Show { Fresh(String), Text(String, u64, OwnedSemaphorePermit), Size(Option<(u16, u16)>), /** ohne Neuanfang geht es weiter */ Resumed, /** Ende des Verlaufs, auf dieser Leitung */ Caught(Weak<Session>), /** Marke der Frage, die mit allem davor zu sehen ist */ Asks(String), Away, End(i64) }
 /// Warum ein Terminal nichts mehr schickt, obwohl die Leitung steht
 enum Over { /** mit seinem Code */ Ended(i64), /** drüben gerade nicht zu haben, siehe [`TermSink::away`] */ Away }
 /// Wo der Verlauf eines Terminals endet, also das, was es schon gab, bevor hier jemand zusah
@@ -1170,11 +1190,18 @@ impl Reader {
         if s.readers.get(&self.pty).is_some_and(|x| !std::ptr::eq(&raw const **x, self)) { return; }
         match on { Some(l) => { s.shown.insert(self.pty.clone(), l); } None => { s.shown.remove(&self.pty); } }
     }
+    fn asks(&self, peer: &Peer, mark: String) {
+        let mut s = peer.lock();
+        if s.readers.get(&self.pty).is_some_and(|x| !std::ptr::eq(&raw const **x, self)) { return; }
+        if mark.is_empty() { s.marks.remove(&self.pty); } else { s.marks.insert(self.pty.clone(), mark); }
+    }
     fn show(&self, mut rx: mpsc::Receiver<Show>, sink: &dyn TermSink, peer: &Peer) {
         let _done = self.finished.clone().drop_guard();
         while let Some(x) = rx.blocking_recv() {
             if self.stop.is_cancelled() { break; }
             if matches!(x, Show::Fresh(_) | Show::Resumed | Show::Away | Show::End(_)) { self.seen(peer, None); }
+            // Nach einem Abriss bleibt sie: Zu sehen ist noch dasselbe Bild, und ob es noch gilt, weiß der PC
+            if matches!(x, Show::Fresh(_) | Show::Away | Show::End(_)) { self.asks(peer, String::new()); }
             match x {
                 Show::Fresh(id) => { sink.reset(); *self.place() = Place { id, pos: 0 }; }
                 Show::Text(t, n, _size) => { sink.data(&t); self.place().pos += n; }
@@ -1184,6 +1211,7 @@ impl Reader {
                 }
                 Show::Resumed => sink.resumed(),
                 Show::Caught(l) => { sink.caught_up(); self.seen(peer, Some(l)); }
+                Show::Asks(mark) => self.asks(peer, mark),
                 Show::Away => sink.away(),
                 Show::End(code) => sink.ended(code),
             }

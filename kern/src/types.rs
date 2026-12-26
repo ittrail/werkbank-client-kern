@@ -79,6 +79,10 @@ pub enum Part {
     Pairing,
     /// Name dieses Geräts
     Settings,
+    /// Limits der Claude-Konten: `accounts`. Tokens fragt die App selbst nach, solange jemand hinsieht
+    Usage,
+    /// Zeitpläne
+    Plans,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum MessageKind {
@@ -146,6 +150,12 @@ pub enum SessionState {
     Ready,
     ReadyElsewhere,
     Parked,
+    /// Am Limit stehen geblieben: `common.statusLimit`, {when} aus `limit.resets`. Diese drei treten an die Stelle von Ready, ReadyElsewhere und Parked; ob sie offen ist, sagt `live`
+    AtLimit,
+    /// Das Limit hat neu begonnen, sie steht noch: `common.statusLimitOver`
+    LimitOver,
+    /// Macht nach dem Limit von selbst weiter: `common.statusGoesOn`, {when} aus `limit.again`
+    GoesOn,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum AttentionReason {
@@ -156,6 +166,17 @@ pub enum AttentionReason {
 pub struct Attention {
     pub reason: AttentionReason,
     pub at: i64,
+}
+/// Am Limit stehen geblieben und seither nicht weitergelaufen
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SessionLimit {
+    pub kind: LimitKind,
+    /// Wann es laut Claude neu beginnt; das kann schon vorbei sein
+    pub resets: i64,
+    /// Seit wann sie steht
+    pub at: i64,
+    /// Dann macht sie von selbst weiter: `set_go_on` schaltet es ein und aus
+    pub again: Option<i64>,
 }
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct Session {
@@ -177,6 +198,7 @@ pub struct Session {
     pub attention: Option<Attention>,
     /// Nie automatisch parken
     pub keep: bool,
+    pub limit: Option<SessionLimit>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -317,6 +339,76 @@ pub struct Meeting {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Repeat {
+    /// Am `date`
+    Once,
+    Daily,
+    /// Montag bis Freitag
+    Workdays,
+    /// An den `days`
+    Weekly,
+}
+/// Ein Auftrag, den der PC zu einer Zeit selbst startet. Uhrzeit und Tage gelten in der Ortszeit jenes PCs (`plan.timeThere`)
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Plan {
+    pub id: String,
+    pub project_id: String,
+    pub title: String,
+    pub prompt: String,
+    /// HH:MM
+    pub time: String,
+    pub repeat: Repeat,
+    /// Nur bei Weekly: 1 = Montag bis 7 = Sonntag, aufsteigend
+    pub days: Vec<i32>,
+    /// Nur bei Once: JJJJ-MM-TT, sonst leer
+    pub date: String,
+    pub on: bool,
+    /// Nächster Lauf, wie ihn der PC berechnet hat; fehlt, wenn keiner mehr kommt. Nie selbst rechnen: Dort kann eine andere Zeitzone gelten
+    pub next: Option<i64>,
+    /// Die letzten fünf Läufe, der neueste zuerst
+    pub runs: Vec<PlanRun>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum RunResult {
+    /// `plan.started`
+    Started,
+    /// `plan.skipped`
+    Skipped,
+    /// Der PC lief nicht: `plan.missed`
+    Missed,
+    /// `plan.notStarted`
+    Failed,
+}
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PlanRun {
+    /// Wann er dran war
+    pub at: i64,
+    pub result: RunResult,
+    /// Die Sitzung dazu; sie kann inzwischen ausgeblendet sein, dann kennt `session` sie nicht
+    pub session_id: Option<String>,
+    /// Der Satz, warum nicht
+    pub why: Option<Phrase>,
+}
+/// Was der Mensch eingibt. Was nicht zu `repeat` gehört, darf stehen bleiben: Der Kern lässt es weg
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PlanInput {
+    /// Fehlt = neu
+    pub id: Option<String>,
+    pub project_id: String,
+    /// Leer = der Anfang des Auftrags
+    pub title: String,
+    pub prompt: String,
+    /// HH:MM
+    pub time: String,
+    pub repeat: Repeat,
+    /// Wie in `Plan`; `Vec<u8>` wäre in Kotlin und Swift kein Feld von Zahlen, sondern rohe Bytes
+    pub days: Vec<i32>,
+    /// JJJJ-MM-TT
+    pub date: String,
+    pub on: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum TermKind {
     Claude,
     Shell,
@@ -364,6 +456,7 @@ pub struct Counts {
     pub links: u32,
     pub contacts: u32,
     pub meetings: u32,
+    pub plans: u32,
 }
 /// Treffer beim Springen, die besten zuerst
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -464,6 +557,8 @@ pub struct Rights {
     pub may: bool,
     /// Jetzt sofort starten, schreiben, ändern
     pub work: bool,
+    /// Zeitpläne ändern und `set_go_on`. Geht `work`, das hier aber nicht, ist die Werkbank dort zu alt: `plan.needsUpdate` mit `pc` als {name}
+    pub plan: bool,
     /// Name des PCs
     pub pc: String,
     /// Der Satz dazu, wenn etwas nicht geht
@@ -491,11 +586,90 @@ pub struct History {
     /// Damit geht es bei Älterem weiter; 0 = Anfang erreicht
     pub before: u64,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum LimitKind {
+    FiveHours,
+    Week,
+}
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct UsageLimit {
+    pub kind: LimitKind,
+    /// Verbraucht in Prozent, kann über 100 liegen
+    pub used: f64,
+    /// Wann es neu beginnt
+    pub resets: i64,
+    /// Wann Claude den Wert gemeldet hat: Ist der PC aus, wird er alt
+    pub at: i64,
+}
+/// Ein Claude-Konto. Benutzen es mehrere PCs, ist es trotzdem ein Eintrag mit dem jüngsten Wert
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ClaudeAccount {
+    pub id: String,
+    /// Name der Organisation, oft leer
+    pub name: String,
+    /// Tarif, etwa „Max“
+    pub plan: String,
+    /// Das höhere seiner Limits
+    pub used: f64,
+    /// Fünf Stunden vor Woche; nicht jeder Tarif hat beide
+    pub limits: Vec<UsageLimit>,
+    /// Namen der PCs, auf denen es benutzt wird
+    pub pcs: Vec<String>,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Record)]
+pub struct Tokens {
+    pub output: i64,
+    /// Anteil der Agents an `output`
+    pub agents: i64,
+    /// Neue Eingabe, ohne Cache
+    pub input: i64,
+    pub cache_read: i64,
+    pub cache_write: i64,
+}
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct UsageShare {
+    /// Projekt, Sitzung oder Modell. Bei Projekten leer = gehört zu keinem (`usage.noProject`)
+    pub id: String,
+    /// Fertig zum Anzeigen, etwa „Opus 5.6“
+    pub name: String,
+    /// Nur bei Sitzungen
+    pub project_id: String,
+    pub sum: Tokens,
+}
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Usage {
+    /// Älteste gezählte Stunde, 0 = noch keine: Anfang für „Gesamt“
+    pub since: i64,
+    /// Unter 1 lesen die PCs ihre Verläufe noch, dann fehlt etwas
+    pub ready: f64,
+    /// Eine Summe je Abschnitt zwischen zwei Grenzen
+    pub bars: Vec<Tokens>,
+    pub sum: Tokens,
+    /// Das Größte zuerst, zusammen die ganze Summe
+    pub projects: Vec<UsageShare>,
+    /// Die 100 größten je PC, die dort noch in der Liste stehen
+    pub sessions: Vec<UsageShare>,
+    pub models: Vec<UsageShare>,
+    /// Welcher PC fehlt oder nur einen Teil zählt, ein Satz je PC
+    pub notes: Vec<Phrase>,
+}
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct SearchHit {
     pub session_id: String,
     pub text: String,
     pub at: i64,
+}
+/// Fundstelle in einer Antwort von Claude. `history(session_id, before)` endet mit dem Abschnitt, in dem sie steht: Es ist die Nachricht von Claude mit demselben `at`.
+/// Fehlt sie dort, ist die Stelle weg (`session.spotGone`)
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AnswerHit {
+    pub session_id: String,
+    /// Ausschnitt rund um die Stelle, schon ohne Zeichen für fett, Code und Tabellen
+    pub text: String,
+    pub at: i64,
+    pub before: u64,
+    /// Die Wörter stehen genau so hintereinander da
+    pub exact: bool,
 }
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct Folders {

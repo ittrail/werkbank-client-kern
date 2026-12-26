@@ -3,7 +3,10 @@
 use crate::{
     demo_term::{self as terms, Opening, Pty, To},
     engine::{Body, Engine, Hold, Origin, Pipe, Sent},
+    fuzzy::fold,
+    plan::next_run,
     rt::{Fut, Leash, now, rt},
+    say::cut,
     term::lock,
 };
 use leitung::{self as l, *};
@@ -58,11 +61,15 @@ struct WPeer {
     /// linux, darwin; fehlt = Windows
     #[serde(default)]
     system: String,
+    #[serde(default)]
+    can: Vec<String>,
 }
 #[derive(Deserialize)]
 struct WGranted {
     projects: l::Shared,
     level: Level,
+    #[serde(default)]
+    limits: Option<bool>,
 }
 #[derive(Deserialize, Clone)]
 struct Said {
@@ -91,7 +98,7 @@ fn shift(v: &mut Value, now: i64) {
         Value::Object(o) => {
             for (k, x) in o {
                 match x.as_i64() {
-                    Some(n) if matches!(k.as_str(), "lastActivity" | "createdAt" | "at" | "startedAt" | "statusAt" | "since" | "lastSeen") => *x = (n + now).into(),
+                    Some(n) if matches!(k.as_str(), "lastActivity" | "createdAt" | "at" | "startedAt" | "statusAt" | "since" | "lastSeen" | "resets" | "again") => *x = (n + now).into(),
                     _ => shift(x, now),
                 }
             }
@@ -102,7 +109,38 @@ fn shift(v: &mut Value, now: i64) {
 fn load(en: bool) -> Data {
     let mut v: Value = serde_json::from_str(if en { EN } else { DE }).expect("Beispieldaten");
     shift(&mut v, now());
-    serde_json::from_value(v).expect("Beispieldaten")
+    let mut data: Data = serde_json::from_value(v).expect("Beispieldaten");
+    // Die Läufe stehen in den Daten nur ungefähr. Hier bekommen sie die Zeitpunkte, zu denen sie wirklich dran waren
+    let now = now();
+    for p in Arc::make_mut(&mut data.state.plans).iter_mut().map(Arc::make_mut) {
+        let past: Vec<i64> = std::iter::successors(Some(next_run(p, now - 20 * 86_400_000, offset)), |t| Some(next_run(p, *t, offset))).take_while(|t| *t > 0 && *t < now).collect();
+        for (r, at) in p.runs.iter_mut().zip(past.into_iter().rev()) {
+            r.at = at;
+        }
+    }
+    edit(&mut data.state.plans, |p| p.on, |p| p.next = next_run(p, now, offset));
+    sort_plans(&mut data.state.plans);
+    data
+}
+/// Wie weit die Uhr dieses Geräts da vor UTC geht: Die erfundenen PCs stehen, wo der Mensch ist
+#[cfg(unix)]
+#[allow(clippy::unnecessary_cast)] // auf 32 Bit sind beide Zahlen kleiner
+fn offset(at: i64) -> i64 {
+    let (t, mut tm) = ((at / 1000) as libc::time_t, std::mem::MaybeUninit::<libc::tm>::zeroed());
+    // SAFETY: Beide Zeiger gehören zu Werten, die den Aufruf überleben, und ganz aus Nullen ist tm gültig, auch wenn der Aufruf scheitert
+    let tm = unsafe {
+        libc::localtime_r(&t, tm.as_mut_ptr());
+        tm.assume_init()
+    };
+    tm.tm_gmtoff as i64 * 1000
+}
+#[cfg(not(unix))]
+fn offset(_: i64) -> i64 {
+    0
+}
+/// Wie bei der echten Leitung: was als Nächstes dran ist zuerst, Ausgeschaltetes hinten
+fn sort_plans(list: &mut List<Plan>) {
+    Arc::make_mut(list).sort_by(|a, b| (a.next == 0, a.next, &a.title, &a.id).cmp(&(b.next == 0, b.next, &b.title, &b.id)));
 }
 
 /// Was sich zurückholen lässt
@@ -112,6 +150,7 @@ enum Gone {
     Link(Arc<Link>),
     Site(Arc<Site>),
     Contact(Arc<Contact>),
+    Plan(Arc<Plan>),
 }
 pub struct World {
     pub state: State,
@@ -180,6 +219,54 @@ fn field(v: &Value, name: &str) -> String {
 fn strings(v: &Value) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
 }
+/// Erfunden, aber jedes Mal gleich: tagsüber viel, nachts nichts, am Wochenende wenig. Dieselbe Kurve wie in werkbank/src/renderer/demo.ts
+fn used(w: &World, peer: &str, edges: &Value) -> Value {
+    const HOUR: i64 = 3_600_000;
+    let (key, now) = (peer.chars().take(10).collect::<String>(), now());
+    let (first, share) = (now - 160 * 24 * HOUR, if key == HOME { 1.0 } else { 0.3 });
+    let sum = |n: f64| json!([n.round(), (n * 0.7).round(), (n * 0.02).round(), (n * 150.0).round(), (n * 4.0).round()]);
+    let at = |t: i64| {
+        // Mitteleuropa genügt für erfundene Zahlen
+        let (hour, day) = ((t / HOUR + 1) % 24, (t / (24 * HOUR) + 4) % 7);
+        if t < first || t > now || !(7..=21).contains(&hour) { 0.0 } else { (if day % 6 == 0 { 0.2 } else { 1.0 }) * (1.0 + (t as f64 / 7e6).sin()) * 210_000.0 * share }
+    };
+    let edges: Vec<i64> = edges.as_array().map(|e| e.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
+    let bars: Vec<f64> = edges.windows(2).map(|e| (e[0].max(first)..e[1].min(now)).step_by(HOUR as usize).map(at).sum::<f64>().round()).collect();
+    let all: f64 = bars.iter().sum();
+    let part = |i: usize, of: usize| (all * (of - i) as f64 * 2.0 / (of * (of + 1)) as f64).round();
+    let projects: Vec<_> = w.state.projects.iter().filter(|p| l::peer_of(&p.id) == key).collect();
+    let sessions: Vec<_> = w.state.sessions.iter().filter(|s| l::peer_of(&s.id) == key).take(20).collect();
+    let models = [("claude-opus-5-6", 0.86), ("claude-sonnet-5-6", 0.12), ("claude-haiku-5-5", 0.02)].map(|(m, x)| json!({ "model": m, "sum": sum(all * x) }));
+    json!({
+        "since": first, "ready": 1, "bars": bars.iter().map(|n| sum(*n)).collect::<Vec<_>>(),
+        "projects": projects.iter().enumerate().map(|(i, p)| json!({ "id": p.id, "name": p.name, "sum": sum(part(i, projects.len())) })).collect::<Vec<_>>(),
+        "sessions": sessions.iter().enumerate().map(|(i, s)| json!({ "id": s.id, "projectId": s.project_id, "title": s.title, "sum": sum(part(i, sessions.len()) * 0.9) })).collect::<Vec<_>>(),
+        "models": models,
+    })
+}
+/// Ausschnitt rund um die Fundstelle, und ob die Frage wörtlich dasteht. Wie `excerpt` in werkbank/src/shared/suche.ts
+fn excerpt(text: &str, words: &[String]) -> Option<(String, bool)> {
+    let all = fold(text);
+    if words.is_empty() || !words.iter().all(|w| all.contains(w.as_str())) {
+        return None;
+    }
+    let plain: Vec<char> = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().collect();
+    // Zu jedem Byte des Gefalteten die Stelle, von der es kommt
+    let (mut low, mut at) = (String::new(), Vec::new());
+    for (i, c) in plain.iter().enumerate() {
+        low += &fold(c.encode_utf8(&mut [0; 4]));
+        at.resize(low.len(), i);
+    }
+    let whole = low.find(&words.join(" "));
+    let hit = at[whole.or_else(|| low.find(&words[0]))?];
+    let mut from = hit.saturating_sub(60);
+    if from > 0 && let Some(gap) = plain[from..hit].iter().position(|c| *c == ' ') {
+        from += gap + 1;
+    }
+    let to = plain.len().min(from + 220);
+    let part: String = plain[from..to].iter().collect();
+    Some((format!("{}{part}{}", if from > 0 { "… " } else { "" }, if to < plain.len() { " …" } else { "" }), whole.is_some() && words.len() > 1))
+}
 fn no(key: &str) -> Fail {
     Msg::new(key).into()
 }
@@ -205,7 +292,7 @@ fn peer(x: WPeer) -> PeerInfo {
         proxy: x.proxy,
         proxy_error: None,
         proxy_locked: false,
-        granted: x.granted.map(|g| Granted { projects: g.projects, level: g.level }),
+        granted: x.granted.map(|g| Granted { projects: g.projects, level: g.level, limits: g.limits }),
         version: "1.0.0".into(),
         said_removed: false,
         os: match x.system.as_str() {
@@ -213,6 +300,7 @@ fn peer(x: WPeer) -> PeerInfo {
             "darwin" => Os::Macos,
             _ => Os::Windows,
         },
+        can: x.can,
         indexing: 1.0,
     }
 }
@@ -253,6 +341,7 @@ impl World {
         retain(&mut s.apps, |x| k(&x.id));
         retain(&mut s.scripts, |x| k(&x.project_id));
         retain(&mut s.meetings, |x| k(&x.id));
+        retain(&mut s.plans, |x| k(&x.id));
         self.peers.retain(|p| keep(&p.key));
         self.ptys.retain(|id, _| keep(l::peer_of(id)));
     }
@@ -311,13 +400,43 @@ impl Stage {
             let mut long = Vec::with_capacity(2000);
             for i in 0..1996 {
                 let t = &self.data.turns[i % 4];
-                let text = if t.text.is_empty() { s.last_prompt.clone() } else { t.text.clone() };
+                let mut text = if t.text.is_empty() { s.last_prompt.clone() } else { t.text.clone() };
+                if i == FAR_BACK {
+                    text += self.l("\n\nStütze 9 hat einen **neuen Blitzableiter** bekommen. Das Prüfprotokoll liegt bei den Unterlagen.", "\n\nTower 9 has a **new lightning rod**. The inspection report is with the documents.");
+                }
                 long.push(Said { text: format!("{text}{}", if i % 2 == 0 { format!(" ({})", i / 2 + 1) } else { String::new() }), ago: (1996 - i as i64) * 420_000 + 3_600_000 - s.last_activity, ..t.clone() });
             }
             long.append(&mut out);
             out = long;
         }
         out
+    }
+    /// Fundstellen in Claudes Antworten auf den PCs, die es können: je Sitzung die drei jüngsten, zusammen höchstens 80
+    fn answers(&self, w: &World, q: &str) -> Vec<Value> {
+        let mut words: Vec<String> = Vec::new();
+        for x in fold(q).split_whitespace().take(12) {
+            if !words.iter().any(|w| w == x) {
+                words.push(x.into());
+            }
+        }
+        // Fast alle Verläufe sind die Vorlage: Die ist einmal durchsucht, auch bei 3000 Sitzungen
+        let find = |turns: &[Said]| -> Vec<(usize, String, bool)> {
+            turns.iter().enumerate().rev().filter(|(_, t)| t.role == "claude").filter_map(|(i, t)| excerpt(&t.text, &words).map(|(text, exact)| (i, text, exact))).take(3).collect()
+        };
+        let (usual, mut out) = (find(&self.data.turns), Vec::new());
+        for s in w.state.sessions.iter().filter(|s| w.peers.iter().any(|p| p.key == l::peer_of(&s.id) && p.status == PeerStatus::Connected && p.can.iter().any(|c| c == "antworten"))) {
+            let own = w.said.get(&s.id).cloned().or_else(|| (self.many && s.id.ends_with("~demo-1")).then(|| self.turns(w, &s.id)));
+            let hits = own.as_deref().map(find);
+            for (i, text, exact) in hits.as_ref().unwrap_or(&usual) {
+                let turns = own.as_deref().unwrap_or(&self.data.turns);
+                // Bis zur nächsten eigenen Nachricht: So endet der Abschnitt mit der Fundstelle
+                let before = turns[*i..].iter().position(|t| t.role == "du").map_or(turns.len(), |n| i + n);
+                let at = if own.is_some() { -turns[*i].ago } else { s.last_activity - turns[*i].ago };
+                out.push((at + if *exact { 30 * 86_400_000 } else { 0 }, json!({ "sessionId": s.id, "text": text, "at": at, "before": before, "exact": exact })));
+            }
+        }
+        out.sort_by_key(|x| -x.0);
+        out.into_iter().take(80).map(|x| x.1).collect()
     }
     /// Dazu Sitzung (leer bei einer Eingabezeile), Projekt und Ordner
     fn pty(self: &Arc<Self>, w: &mut World, id: &str, (session, project, cwd): (&str, &str, &str), size: (u16, u16), how: Opening) {
@@ -361,7 +480,7 @@ impl Stage {
         let (a, b) = (args(v, 0), args(v, 1));
         let mut world = lock(&self.world);
         let w = &mut *world;
-        let read = matches!(method, "history" | "assetText" | "meetingText" | "assetFile" | "cwds" | "terms" | "search");
+        let read = matches!(method, "history" | "assetText" | "meetingText" | "assetFile" | "cwds" | "terms" | "search" | "searchAnswers");
         let o = &v[0];
         let to = [&a, &field(o, "sessionId"), &field(o, "projectId"), &field(o, "id"), &field(o, "root"), &strings(o).first().cloned().unwrap_or_default()].into_iter().find(|x| !l::peer_of(x).is_empty()).cloned().unwrap_or_default();
         if !to.is_empty() {
@@ -391,7 +510,7 @@ impl Stage {
                 let title: String = if prompt.is_empty() { self.l("Neue Sitzung", "New session").into() } else { prompt.lines().next().unwrap_or_default().chars().take(60).collect() };
                 push(&mut w.state.sessions, Session {
                     id: id.clone(), project_id: p.id.clone(), cwd: if cwd.is_empty() { p.root.clone() } else { cwd.clone() }, title, icon: "✳".into(), last_prompt: prompt.clone(), last_activity: now(), created_at: now(), pty_id: Some(pty.clone()), keep: false,
-                    live: Some(Live { status: LiveStatus::Starting, waiting_for: None, place: Place::Here, started_at: now(), status_at: now(), mem_mb: Some(290.0) }), attention: None,
+                    live: Some(Live { status: LiveStatus::Starting, waiting_for: None, place: Place::Here, started_at: now(), status_at: now(), mem_mb: Some(290.0) }), attention: None, limit: None,
                 });
                 w.said.insert(id.clone(), Vec::new());
                 self.pty(w, &pty, (&id, &p.id, if cwd.is_empty() { &p.root } else { &cwd }), size, Opening::Woken(Vec::new(), prompt));
@@ -437,6 +556,8 @@ impl Stage {
                 let hits: Vec<Value> = w.state.sessions.iter().filter(|s| !words.is_empty() && far.contains(&l::peer_of(&s.id)) && words.iter().all(|x| s.last_prompt.to_lowercase().contains(x) || s.title.to_lowercase().contains(x))).take(100).map(|s| json!({ "sessionId": s.id, "text": s.last_prompt, "at": s.last_activity })).collect();
                 json!(hits)
             }
+            "searchAnswers" => json!(self.answers(w, &a)),
+            "usage" => used(w, &a, &v[1]),
             "seen" => {
                 w.session(&a, |s| s.attention = None);
                 Value::Null
@@ -444,6 +565,56 @@ impl Stage {
             "setKeep" => {
                 let keep = v[1].as_bool().unwrap_or_default();
                 w.session(&a, |s| s.keep = keep);
+                Value::Null
+            }
+            "setGoOn" => {
+                let on = v[1].as_bool().unwrap_or_default();
+                if !w.state.sessions.iter().any(|s| s.id == a && s.limit.is_some()) {
+                    return Err(no("plan.notStopped"));
+                }
+                w.session(&a, |s| {
+                    if let Some(x) = &mut s.limit {
+                        x.again = on.then(|| x.resets.max(now()) + 3 * 60_000);
+                    }
+                });
+                json!({ "ok": true })
+            }
+            "savePlan" => {
+                let mut x = json!({ "id": "", "days": [], "date": "", "next": 0, "runs": [] });
+                if let (Some(x), Some(o)) = (x.as_object_mut(), o.as_object()) {
+                    x.extend(o.clone());
+                }
+                let mut p: Plan = serde_json::from_value(x).map_err(|_| no("remote.errFailed"))?;
+                if p.title.is_empty() {
+                    p.title = cut(p.prompt.trim().lines().next().unwrap_or_default(), 100);
+                }
+                p.next = if p.on { next_run(&p, now(), offset) } else { 0 };
+                if p.on && p.next == 0 {
+                    return Err(no("plan.past"));
+                }
+                match take(&mut w.state.plans, |x| x.id == p.id) {
+                    Some(old) => p.runs = old.runs.clone(),
+                    None => p.id = w.next(&p.project_id, "z"),
+                }
+                let id = p.id.clone();
+                push(&mut w.state.plans, p);
+                sort_plans(&mut w.state.plans);
+                json!({ "ok": true, "id": id })
+            }
+            "setPlan" => {
+                let on = v[1].as_bool().unwrap_or_default();
+                let next = w.state.plans.iter().find(|p| p.id == a).map(|p| if on { next_run(p, now(), offset) } else { 0 }).ok_or_else(|| no("plan.gone"))?;
+                if on && next == 0 {
+                    return Err(no("plan.past"));
+                }
+                edit(&mut w.state.plans, |p| p.id == a, |p| (p.on, p.next) = (on, next));
+                sort_plans(&mut w.state.plans);
+                json!({ "ok": true })
+            }
+            "removePlan" => {
+                if let Some(x) = take(&mut w.state.plans, |s| s.id == a) {
+                    w.bin.insert(a, Gone::Plan(x));
+                }
                 Value::Null
             }
             "moveSession" => {
@@ -490,6 +661,10 @@ impl Stage {
                     Some(Gone::Link(x)) => push(&mut w.state.links, x),
                     Some(Gone::Site(x)) => push(&mut w.state.sites, x),
                     Some(Gone::Contact(x)) => push(&mut w.state.contacts, x),
+                    Some(Gone::Plan(x)) => {
+                        push(&mut w.state.plans, x);
+                        sort_plans(&mut w.state.plans);
+                    }
                     None => {}
                 }
                 Arc::make_mut(&mut w.state.assets).sort_by_key(|x| -x.at);
@@ -822,7 +997,7 @@ impl Stage {
         match self.scene.as_str() {
             "ansehen" => {
                 for p in &mut w.peers {
-                    p.granted = Some(Granted { projects: Shared::Some, level: Level::View });
+                    p.granted = Some(Granted { projects: Shared::Some, level: Level::View, limits: Some(false) });
                 }
                 edit(&mut w.state.projects, |_| true, |p| p.level = Level::View);
                 // Wer nur ansehen darf, erfährt nicht, was drüben jemanden braucht
@@ -830,6 +1005,19 @@ impl Stage {
             }
             "zustaende" => self.troubles(w),
             "viele" => self.multiply(w),
+            "limit" => {
+                let (at, resets) = (now() - 20 * 60_000, now() + 134 * 60_000);
+                for (id, again) in [("demo-12", Some(resets + 3 * 60_000)), ("demo-13", None)] {
+                    w.session(&l::with_peer(HOME, id), |s| (s.last_activity, s.limit) = (at, Some(Halt { kind: LimitKind::FiveHour, resets, at, again })));
+                }
+                for x in Arc::make_mut(&mut w.state.accounts).iter_mut().filter(|a| a.on.iter().any(|id| id.starts_with(HOME))).flat_map(|a| &mut a.limits).filter(|x| x.kind == LimitKind::FiveHour) {
+                    x.used = 100.0;
+                }
+            }
+            "alt" => {
+                w.peers.iter_mut().for_each(|p| p.can.clear());
+                w.state.plans = List::default();
+            }
             _ => {}
         }
         if self.scene == "offline" {
@@ -841,7 +1029,7 @@ impl Stage {
         w.sort();
     }
     fn troubles(&self, w: &mut World) {
-        let more = |c: &str, name: &str, status, proxy: &str| PeerInfo { id: c.repeat(52), key: c.repeat(10), name: name.into(), color: String::new(), status, since: now() - 40 * 86_400_000, last_seen: now() - 2 * 3_600_000, proxy: proxy.into(), proxy_error: None, proxy_locked: false, said_removed: false, granted: None, version: String::new(), os: Os::Windows, indexing: 1.0 };
+        let more = |c: &str, name: &str, status, proxy: &str| PeerInfo { id: c.repeat(52), key: c.repeat(10), name: name.into(), color: String::new(), status, since: now() - 40 * 86_400_000, last_seen: now() - 2 * 3_600_000, proxy: proxy.into(), proxy_error: None, proxy_locked: false, said_removed: false, granted: None, can: Vec::new(), version: String::new(), os: Os::Windows, indexing: 1.0 };
         if let Some(office) = w.peers.iter_mut().find(|p| p.key == "b".repeat(10)) {
             office.status = PeerStatus::Connecting;
         }
@@ -877,7 +1065,7 @@ impl Stage {
         for i in list.len()..3000 {
             let (from, p) = (&sessions[i * 7 % sessions.len()], home[i * i % home.len()]);
             let at = now() - 3_600_000 - i as i64 * 1_700_000;
-            list.push(Arc::new(Session { id: l::with_peer(HOME, &format!("viel-{i}")), project_id: p.id.clone(), cwd: p.root.clone(), title: from.title.clone(), icon: "✳".into(), last_prompt: from.last_prompt.clone(), last_activity: at, created_at: at - 3_600_000, pty_id: None, keep: false, live: None, attention: None }));
+            list.push(Arc::new(Session { id: l::with_peer(HOME, &format!("viel-{i}")), project_id: p.id.clone(), cwd: p.root.clone(), title: from.title.clone(), icon: "✳".into(), last_prompt: from.last_prompt.clone(), last_activity: at, created_at: at - 3_600_000, pty_id: None, keep: false, live: None, attention: None, limit: None }));
         }
         let list = Arc::make_mut(&mut w.state.assets);
         for i in list.len()..5000 {
@@ -889,6 +1077,8 @@ impl Stage {
         list.sort_by_key(|a| -a.at);
     }
 }
+/// Diese Antwort im langen Verlauf enthält etwas, das sonst nirgends steht: So lässt sich der Sprung zu einer Fundstelle ansehen
+const FAR_BACK: usize = 301;
 const NAMES: [&str; 44] = [
     "Obstlager|Fruit Store", "Bootsverleih|Boat Hire", "Kinoplakate|Cinema Posters", "Bienenstand|Apiary", "Turnsaal|Gym Bookings", "Heizraum|Boiler Room", "Kursplaner|Course Planner", "Notenarchiv|Sheet Music", "Radwerkstatt|Bike Workshop", "Fotobox|Photo Booth", "Kräutergarten|Herb Garden",
     "Stimmzettel|Ballot Paper", "Werkzeugausgabe|Tool Hire", "Schneelast|Snow Load", "Gästebuch|Guest Book", "Fundbüro|Lost Property", "Skipass|Ski Pass", "Ersatzteile|Spare Parts", "Parkplatz|Car Park", "Chorprobe|Choir Practice", "Holzliste|Timber List", "Probenplan|Rehearsal Plan",
@@ -939,7 +1129,7 @@ impl Engine for Demo {
         lock(&self.stage.world).ptys.clear();
     }
     fn state(&self) -> Arc<State> {
-        // Nur neun Zeiger, die Listen selbst bleiben dieselben
+        // Nur elf Zeiger, die Listen selbst bleiben dieselben
         Arc::new(lock(&self.stage.world).state.clone())
     }
     fn peers(&self) -> Vec<PeerInfo> {
@@ -1062,7 +1252,7 @@ impl Engine for Demo {
                             p.status = PeerStatus::Offline;
                         } else {
                             (p.status, p.last_seen) = (PeerStatus::Connected, now());
-                            p.granted = Some(Granted { projects: Shared::None, level: Level::View });
+                            p.granted = Some(Granted { projects: Shared::None, level: Level::View, limits: Some(false) });
                         }
                     }
                 });
@@ -1115,7 +1305,7 @@ impl Engine for Demo {
         Box::pin(async { told.await.unwrap_or_else(|_| Err(no("remote.errFailed"))) })
     }
     /// Dauert spürbar: So lässt sich an der Demo prüfen, dass inzwischen keine zweite hinausgeht
-    fn answer(&self, pty: &str, data: &str) -> Fut<Result<Instant>> {
+    fn answer(&self, pty: &str, data: &str, _seen: &str) -> Fut<Result<Instant>> {
         let (stage, pty, data) = (self.stage.clone(), pty.to_owned(), data.to_owned());
         Box::pin(async move {
             lock(&stage.world).may(&pty, true)?;
@@ -1254,7 +1444,7 @@ mod tests {
                 (Value::Object(a), Value::Object(b)) => b.iter().for_each(|(k, v)| walk(a.get(k).unwrap_or(&Value::Null), v, k, same)),
                 (Value::Array(a), Value::Array(b)) => b.iter().enumerate().for_each(|(i, v)| walk(a.get(i).unwrap_or(&Value::Null), v, key, same)),
                 // Kennungen und Wörter des Protokolls bekommt niemand zu sehen
-                (Value::String(a), Value::String(b)) if a == b && !b.starts_with('@') && !matches!(key, "peer" | "level" | "projects" | "status" | "where" | "reason" | "kind" | "by" | "waitingFor" | "file" | "transcript" | "color" | "icon" | "system" | "proxy" | "id" | "key") => same.push(b.clone()),
+                (Value::String(a), Value::String(b)) if a == b && !b.starts_with('@') && !matches!(key, "peer" | "on" | "plan" | "level" | "projects" | "status" | "where" | "reason" | "kind" | "by" | "waitingFor" | "file" | "transcript" | "color" | "icon" | "system" | "proxy" | "id" | "key" | "time" | "repeat" | "result" | "k" | "can") => same.push(b.clone()),
                 _ => {}
             }
         }
@@ -1264,6 +1454,88 @@ mod tests {
         same.sort_unstable();
         same.dedup();
         assert_eq!(same, ["claude", "dev", "node.exe", "npm run dev"]);
+    }
+    fn client(lang: &str, scene: &str) -> Arc<crate::Client> {
+        crate::Client::demo(lang.into(), scene.into(), std::env::temp_dir().join(format!("wb-demo-{}", crate::random_hex(6))).to_string_lossy().into_owned(), Arc::new(Lost::default()))
+    }
+    fn key<T>(r: std::result::Result<T, crate::Fail>) -> String {
+        r.err().map(|crate::Fail::Failed { phrase }| phrase.key).unwrap_or_default()
+    }
+    #[test]
+    fn zeitplaene() {
+        use crate::{PlanInput, Repeat, RunResult};
+        let c = client("de", "");
+        let of = |root: &str| c.projects().into_iter().find(|p| p.root.ends_with(root)).unwrap().id;
+        let cable = of("seilbahn-leitstand");
+        let p = c.plans(cable.clone()).remove(0);
+        assert_eq!((&*p.title, &*p.time, p.repeat, p.on, c.counts(cable.clone()).plans), ("Störmeldungen der Nacht", "06:30", Repeat::Workdays, true, 1));
+        assert!(p.next.is_some_and(|t| t > now()) && p.runs[0].at < now() && p.runs[0].at > p.runs[1].at && (p.next.unwrap() - p.runs[0].at) % 60_000 == 0, "{p:?}");
+        assert_eq!((p.runs[0].result, p.runs[1].why.as_ref().map(|w| &*w.key)), (RunResult::Started, Some("plan.stillRunning")));
+        assert!(c.session(p.runs[0].session_id.clone().unwrap()).is_some());
+        // Neu, ändern, ausschalten, löschen, zurückholen
+        let input = PlanInput { id: None, project_id: cable.clone(), title: " ".into(), prompt: "Wetter ansehen\nund melden".into(), time: "00:00".into(), repeat: Repeat::Weekly, days: vec![7, 1, 7], date: String::new(), on: true };
+        let id = rt().block_on(c.save_plan(input.clone())).unwrap();
+        let p = c.plan(id.clone()).unwrap();
+        assert_eq!((&*p.title, &p.days[..], p.next.is_some(), p.runs.len()), ("Wetter ansehen", &[1, 7][..], true, 0));
+        let once = PlanInput { id: Some(id.clone()), title: "Einmal".into(), repeat: Repeat::Once, date: "2020-02-29".into(), ..input.clone() };
+        assert_eq!(c.plan_problem(once.clone()), None);
+        assert_eq!(key(rt().block_on(c.save_plan(once.clone()))), "plan.past");
+        assert_eq!(rt().block_on(c.save_plan(PlanInput { on: false, ..once })).unwrap(), id);
+        assert_eq!((c.plans(cable.clone()).len(), c.plans(cable.clone())[1].next), (2, None), "Ausgeschaltetes steht hinten");
+        assert_eq!(key(rt().block_on(c.set_plan(id.clone(), true))), "plan.past");
+        rt().block_on(c.remove_plan(id.clone())).unwrap();
+        assert_eq!((c.plan(id.clone()), key(rt().block_on(c.set_plan(id.clone(), true)))), (None, "plan.gone".into()));
+        rt().block_on(c.undo(id.clone())).unwrap();
+        assert_eq!(c.plan(id).unwrap().title, "Einmal");
+        assert_eq!(key(rt().block_on(c.save_plan(PlanInput { prompt: " ".into(), ..input.clone() }))), "plan.noPrompt");
+        // Nur ansehen, nicht erreichbar, zu alt
+        let film = c.projects().into_iter().find(|p| p.level == crate::Level::View && !p.offline).unwrap().id;
+        assert!(c.rights(cable).plan && !c.rights(film.clone()).plan);
+        assert_eq!(key(rt().block_on(c.save_plan(PlanInput { project_id: film, ..input.clone() }))), "remote.errRight");
+        let old = client("en", "alt");
+        let (r, project) = (old.rights(input.project_id.clone()), old.projects().into_iter().find(|p| p.level == crate::Level::Work).unwrap().id);
+        assert_eq!((r.work, r.plan, old.plans(project.clone()).len()), (true, false, 0));
+        assert_eq!(key(rt().block_on(old.save_plan(PlanInput { project_id: project, ..input }))), "plan.needsUpdate");
+        assert!(rt().block_on(old.search_answers("tower".into())).unwrap().is_empty());
+        let off = client("de", "offline");
+        assert!(off.projects().iter().any(|p| !off.plans(p.id.clone()).is_empty() && !off.rights(p.id.clone()).plan));
+    }
+    #[test]
+    fn am_limit() {
+        use crate::SessionState::{AtLimit, GoesOn};
+        let c = client("en", "limit");
+        let all = || c.sessions().into_iter().filter(|s| s.limit.is_some()).map(|s| (s.id, s.state, s.limit.unwrap())).collect::<Vec<_>>();
+        let was = all();
+        assert_eq!(was.iter().map(|x| x.1).collect::<Vec<_>>(), [GoesOn, AtLimit]);
+        assert_eq!((c.accounts()[0].used, was[1].2.again), (100.0, None));
+        rt().block_on(c.set_go_on(was[1].0.clone(), true)).unwrap();
+        rt().block_on(c.set_go_on(was[0].0.clone(), false)).unwrap();
+        assert_eq!(all().iter().map(|x| x.1).collect::<Vec<_>>(), [AtLimit, GoesOn]);
+        assert!(all()[1].2.again.unwrap() > was[1].2.resets);
+        let other = c.sessions().into_iter().find(|s| s.limit.is_none() && c.rights(s.id.clone()).plan).unwrap().id;
+        assert_eq!(key(rt().block_on(c.set_go_on(other, true))), "plan.notStopped");
+    }
+    #[test]
+    fn suche_in_antworten() {
+        for (lang, q, loose) in [("de", "neuen Blitzableiter", "stutze liegt blitz"), ("en", "new lightning rod", "tower report lightning")] {
+            let c = client(lang, "viele");
+            let find = |q: &str| rt().block_on(c.search_answers(q.into())).unwrap();
+            let hits = find(q);
+            let hit = &hits[0];
+            assert!(hits.len() == 1 && hit.exact && !hit.text.contains('*') && hit.text.starts_with('…') && hit.text.contains(q), "{hits:?}");
+            assert_eq!(find(loose).iter().map(|h| (h.at, h.exact)).collect::<Vec<_>>(), [(hit.at, false)]);
+            // Weit hinten: Die letzten Nachrichten enthalten die Stelle nicht, der Sprung schon
+            let page = |before| rt().block_on(c.history(hit.session_id.clone(), before)).unwrap();
+            let here = |h: &crate::History| h.turns.iter().position(|t| t.at == hit.at && t.by == crate::Author::Claude && t.text.contains("**"));
+            assert_eq!(here(&page(None)), None);
+            let h = page(Some(hit.before));
+            assert_eq!(here(&h), Some(h.turns.len() - 1));
+            // Was überall steht, kommt nach Zeit, höchstens dreimal je Sitzung und achtzigmal insgesamt
+            let many = find(if lang == "de" { "stütze" } else { "tower" });
+            assert!(many.len() == 80 && many.is_sorted_by(|a, b| a.at >= b.at));
+            assert!(many.iter().all(|h| many.iter().filter(|x| x.session_id == h.session_id).count() <= 3 && c.rights(h.session_id.clone()).work));
+            assert!(find("x").is_empty() && find("gibtesnirgends").is_empty());
+        }
     }
     /// Auf einem schmalen Handy ragt keine Zeile über den Rand: Sonst bräche der Bildschirm der App sie mitten im Wort um
     #[test]
@@ -1302,7 +1574,7 @@ mod tests {
     #[test]
     fn every_scene_holds_together() {
         for en in [false, true] {
-            for scene in ["", "voll", "leer", "ziffern", "warten", "offline", "ansehen", "zustaende", "viele"] {
+            for scene in ["", "voll", "leer", "ziffern", "warten", "offline", "ansehen", "zustaende", "viele", "limit", "alt"] {
                 let d = Demo::new(en, scene, Arc::new(Quiet));
                 let (s, peers) = (d.state(), d.peers());
                 assert_eq!(s.projects.is_empty(), matches!(scene, "leer" | "ziffern" | "warten"), "{scene}");

@@ -14,6 +14,8 @@
     "one": "with {n} image",
     "other": "with {n} images"
   },
+  "promptBack": "To your previous message",
+  "promptOn": "To your next message",
   "steps": {
     "one": "{n} step",
     "other": "{n} steps"
@@ -33,5 +35,9 @@
   "send": "Send",
   "wake": "Wake",
   "farGone": "This session lives on the PC. It will appear here by itself as soon as the PC is back.",
-  "farHistory": "The history is on {name}. It will appear here as soon as that PC is back."
+  "farHistory": "The history is on {name}. It will appear here as soon as that PC is back.",
+  "spot": "You are reading an earlier part.",
+  "spotTerm": "To the terminal",
+  "spotEnd": "To the end of the history",
+  "spotGone": "This part can no longer be found."
 }

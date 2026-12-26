@@ -1103,6 +1103,142 @@
     "transcript": "",
     "linked": false
    }
+  ],
+  "plans": [
+   {
+    "id": "@bbbbbbbbbb~z4",
+    "projectId": "@bbbbbbbbbb~/srv/fuhrpark",
+    "title": "Tours for tomorrow",
+    "prompt": "Suggest tomorrow’s tours and respect the rest periods.",
+    "time": "16:00",
+    "repeat": "taeglich",
+    "days": [],
+    "date": "",
+    "on": true,
+    "next": 0,
+    "runs": [
+     {
+      "at": -75600000,
+      "result": "gestartet"
+     }
+    ]
+   },
+   {
+    "id": "@eeeeeeeeee~z1",
+    "projectId": "@eeeeeeeeee~c:\\projects\\seilbahn-leitstand",
+    "title": "Last night’s alarms",
+    "prompt": "Summarise the alarms since 6 pm yesterday, one paragraph per tower, and save the result as Markdown in reports.",
+    "time": "06:30",
+    "repeat": "werktags",
+    "days": [],
+    "date": "",
+    "on": true,
+    "next": 0,
+    "runs": [
+     {
+      "at": -93600000,
+      "result": "gestartet",
+      "sessionId": "@eeeeeeeeee~demo-1"
+     },
+     {
+      "at": -180000000,
+      "result": "ausgelassen",
+      "why": {
+       "k": "plan.stillRunning"
+      }
+     }
+    ]
+   },
+   {
+    "id": "@eeeeeeeeee~z2",
+    "projectId": "@eeeeeeeeee~c:\\projects\\postkorb",
+    "title": "Check dependencies",
+    "prompt": "Look for outdated packages, update bug fixes only and run the tests.",
+    "time": "07:00",
+    "repeat": "woechentlich",
+    "days": [
+     1,
+     4
+    ],
+    "date": "",
+    "on": true,
+    "next": 0,
+    "runs": [
+     {
+      "at": -259200000,
+      "result": "verpasst"
+     }
+    ]
+   },
+   {
+    "id": "@eeeeeeeeee~z3",
+    "projectId": "@eeeeeeeeee~c:\\projects\\lagerwaage",
+    "title": "Check the scale against the test weight",
+    "prompt": "Compare this week’s readings with the test weight.",
+    "time": "18:15",
+    "repeat": "taeglich",
+    "days": [],
+    "date": "",
+    "on": false,
+    "next": 0,
+    "runs": [
+     {
+      "at": -432000000,
+      "result": "fehlgeschlagen",
+      "sessionId": "@eeeeeeeeee~demo-17",
+      "why": {
+       "k": "plan.trust"
+      }
+     }
+    ]
+   }
+  ],
+  "accounts": [
+   {
+    "id": "a1a1a1a1a1a1a1a1",
+    "name": "",
+    "plan": "Max",
+    "on": [
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "limits": [
+     {
+      "kind": "five_hour",
+      "used": 42,
+      "resets": 8040000,
+      "at": -60000
+     },
+     {
+      "kind": "seven_day",
+      "used": 61,
+      "resets": 259200000,
+      "at": -60000
+     }
+    ]
+   },
+   {
+    "id": "b2b2b2b2b2b2b2b2",
+    "name": "Nora's studio",
+    "plan": "Team",
+    "on": [
+     "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+    ],
+    "limits": [
+     {
+      "kind": "five_hour",
+      "used": 86,
+      "resets": 3000000,
+      "at": -240000
+     },
+     {
+      "kind": "seven_day",
+      "used": 30,
+      "resets": 432000000,
+      "at": -240000
+     }
+    ]
+   }
   ]
  },
  "peers": [
@@ -1116,8 +1252,15 @@
    "proxy": "https://proxy.example.com",
    "granted": {
     "projects": "alle",
-    "level": "arbeiten"
-   }
+    "level": "arbeiten",
+    "limits": true
+   },
+   "can": [
+    "submit",
+    "verbrauch",
+    "antworten",
+    "plan"
+   ]
   },
   {
    "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -1129,8 +1272,15 @@
    "proxy": "https://proxy.example.com",
    "granted": {
     "projects": "alle",
-    "level": "arbeiten"
+    "level": "arbeiten",
+    "limits": true
    },
+   "can": [
+    "submit",
+    "verbrauch",
+    "antworten",
+    "plan"
+   ],
    "system": "linux"
   },
   {
@@ -1156,7 +1306,8 @@
    "proxy": "https://proxy.example.com",
    "granted": {
     "projects": "auswahl",
-    "level": "lesen"
+    "level": "lesen",
+    "limits": true
    }
   }
  ],

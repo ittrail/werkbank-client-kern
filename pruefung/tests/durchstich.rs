@@ -13,7 +13,7 @@ async fn through(code: &str) {
     assert_eq!((s.projects.len(), s.sessions.len()), (1, 1));
     assert_eq!((&*s.sessions[0].title, s.projects[0].hue, bare(&s.sessions[0].id)), ("Kasse 🙂", 5, "s1"));
     let p = &phone.hub.peers()[0];
-    assert_eq!((&*p.name, &*p.version, p.granted), ("Büro-PC", "1.1.0", Some(Granted { projects: Shared::All, level: Level::Work })));
+    assert_eq!((&*p.name, &*p.version, p.granted), ("Büro-PC", "1.1.0", Some(Granted { projects: Shared::All, level: Level::Work, limits: Some(true) })));
     assert_eq!(peer_of(&s.projects[0].id), p.key);
     // Auch nach einem Neustart, dann ohne Link, also mit dem gemerkten Code
     let phone = phone.restart();

@@ -1,5 +1,9 @@
 {
   "search": "Search",
-  "placeholder": "Session, project or something you once wrote",
-  "none": "Nothing found. The search covers names, projects and all your prompts."
+  "placeholder": "Session, project or anything you or Claude wrote",
+  "none": "Nothing found. This searches names, projects, your prompts and Claude’s answers.",
+  "places": "Sessions and projects",
+  "answers": "In Claude’s answers",
+  "showAll": "Show all {n} results",
+  "peekAnswer": "Where it was found"
 }

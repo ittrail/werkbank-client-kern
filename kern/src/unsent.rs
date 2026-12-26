@@ -32,8 +32,8 @@ impl Unsent {
         let why = lost.why.key();
         let text = readable(&lost.text);
         let kept = lost.text.chars().count() as u64;
-        // Halbes noch einmal zu schicken wäre ein anderer Befehl, und wer nur ansehen darf, bekommt dieselbe Absage wieder
-        let again = (kept == lost.chars && why != "remote.errRight").then_some(Again::Keys(lost.text));
+        // Halbes noch einmal zu schicken wäre ein anderer Befehl, und wer nur ansehen darf, bekommt dieselbe Absage wieder. Was einer Frage galt, träfe jetzt die nächste
+        let again = (kept == lost.chars && !matches!(why, "remote.errRight" | "remote.errAsked")).then_some(Again::Keys(lost.text));
         Arc::new(Unsent { id: lost.pty_id, maybe: why == "remote.errLost", chars: text.chars().filter(|c| *c != '\n').count() as u64 + (lost.chars - kept), text, again: Mutex::new(again), core: Arc::downgrade(core), why: lost.why.into() })
     }
     /// Eine Antwort auf eine Frage. Noch einmal geschickt träfe sie vielleicht schon die nächste

@@ -7,10 +7,11 @@ use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::{Value, value::RawValue};
 use unicode_normalization::UnicodeNormalization;
 
-use crate::{proto::is_space, routes::{self, Field, Kind, LINK_URL, PATH, Shape, TIME, WEB, WEB_OR_NONE, f, id, int, num, o, text}, wire, with_peer};
+use crate::{msg::Msg, proto::is_space, routes::{self, CLOCK, DAYS, Field, Kind, LINK_URL, PATH, PROMPT, REPEAT, Shape, TIME, WEB, WEB_OR_NONE, f, id, int, num, o, text}, wire, with_peer};
 
 /// Zeiten in Millisekunden seit 1970. Drüben können sie Bruchteile haben, hier braucht sie niemand.
 fn whole<'d, D: Deserializer<'d>>(d: D) -> std::result::Result<i64, D::Error> { Ok(f64::deserialize(d)? as i64) }
+fn whole_opt<'d, D: Deserializer<'d>>(d: D) -> std::result::Result<Option<i64>, D::Error> { Ok(Option::<f64>::deserialize(d)?.map(|x| x as i64)) }
 
 /// Lesen = ansehen; Arbeiten = Agents und Terminals bedienen, also alles, was das Konto drüben kann
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -59,6 +60,18 @@ pub struct Session {
     pub keep: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub live: Option<Live>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub attention: Option<Attention>,
+    /// Am Limit stehen geblieben und seither nicht weitergelaufen
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub limit: Option<Halt>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Halt {
+    pub kind: LimitKind,
+    /// Wann es laut Claude neu beginnt; das kann schon vorbei sein
+    #[serde(deserialize_with = "whole")] pub resets: i64,
+    /// Seit wann sie steht
+    #[serde(deserialize_with = "whole")] pub at: i64,
+    /// Dann macht sie von selbst weiter, der Mensch hat es eingeschaltet
+    #[serde(default, deserialize_with = "whole_opt", skip_serializing_if = "Option::is_none")] pub again: Option<i64>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -131,6 +144,39 @@ pub struct Shot { pub id: String, pub file: String, pub annotated: String, pub t
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Span { pub start: f64, pub end: f64 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Repeat { #[serde(rename = "einmal")] Once, #[serde(rename = "taeglich")] Daily, #[serde(rename = "werktags")] Workdays, #[serde(rename = "woechentlich")] Weekly }
+/// Skipped = Es stand schon ein Lauf offen; Missed = Der PC lief nicht
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Outcome { #[serde(rename = "ausgelassen")] Skipped, #[serde(rename = "gestartet")] Started, #[serde(rename = "verpasst")] Missed, #[serde(rename = "fehlgeschlagen")] Failed }
+/// Ein Auftrag, den jener PC zu einer Zeit selbst startet. Uhrzeit und Tage gelten in seiner Ortszeit
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    pub id: String, pub project_id: String, pub title: String, pub prompt: String,
+    /// HH:MM
+    pub time: String,
+    pub repeat: Repeat,
+    /// Bei Weekly: 1 = Montag bis 7 = Sonntag
+    pub days: Vec<u8>,
+    /// Bei Once: JJJJ-MM-TT, sonst ''
+    pub date: String,
+    pub on: bool,
+    /// Nächster Zeitpunkt, 0 = keiner
+    #[serde(deserialize_with = "whole")] pub next: i64,
+    /// Die letzten fünf Läufe, der neueste zuerst
+    pub runs: Vec<PlanRun>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanRun {
+    /// Wann er dran war
+    #[serde(deserialize_with = "whole")] pub at: i64,
+    pub result: Outcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub why: Option<Msg>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TermInfo { pub id: String, pub kind: TermKind, pub session_id: String, pub project_id: String, pub name: String, pub icon: String, pub exited: bool }
@@ -138,12 +184,38 @@ pub struct TermInfo { pub id: String, pub kind: TermKind, pub session_id: String
 #[serde(rename_all = "camelCase")]
 pub struct TermExit { pub pty_id: String, pub session_id: String, #[serde(deserialize_with = "whole")] pub code: i64, pub early: bool }
 
+/// Limits des Claude-Abos: fünf Stunden und Woche
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LimitKind { FiveHour, SevenDay }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Limit {
+    pub kind: LimitKind,
+    /// Verbraucht in Prozent
+    pub used: f64,
+    /// Wann es neu beginnt; danach gilt der Wert nicht mehr
+    #[serde(deserialize_with = "whole")] pub resets: i64,
+    /// Wann Claude ihn dort gemeldet hat
+    #[serde(deserialize_with = "whole")] pub at: i64,
+}
+/// Ein Claude-Konto. `id` ist eine Prüfsumme; `name` ist leer, wenn der PC ihn nicht nennen will
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Account {
+    pub id: String, pub name: String, pub plan: String, pub limits: Vec<Limit>,
+    /// Ganze Kennungen der Gegenstellen, auf denen es benutzt wird. Reist nicht mit, das weiß nur, wer es empfängt
+    #[serde(default)] pub on: Vec<String>,
+}
+
 pub type List<T> = Arc<Vec<Arc<T>>>;
-/// Alles, was zu sehen ist. Jede Liste ist fertig sortiert: Projekte, Sitzungen nach letzter Tätigkeit, Assets, Links, Seiten, Aufnahmen das Neueste zuerst.
+/// Alles, was zu sehen ist. Jede Liste ist fertig sortiert: Projekte, Sitzungen nach letzter Tätigkeit, Assets, Links, Seiten, Aufnahmen das Neueste zuerst, Zeitpläne der nächste.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct State {
     pub projects: List<Project>, pub sessions: List<Session>, pub assets: List<Asset>, pub links: List<Link>, #[serde(rename = "sitebin")] pub sites: List<Site>,
     pub contacts: List<Contact>, pub apps: List<App>, pub scripts: List<Script>, pub meetings: List<Meeting>,
+    /// Fehlt in Ständen, die eine ältere App gespeichert hat
+    #[serde(default)] pub plans: List<Plan>,
+    /// Dasselbe Konto auf mehreren PCs ist ein Eintrag. Abgelaufenes fehlt erst, wenn sich wieder etwas ändert: [`Account::current`]
+    #[serde(default)] pub accounts: Arc<Vec<Account>>,
 }
 
 /* ---------------------------------------------------------------- Formen der Einträge */
@@ -173,6 +245,7 @@ const PROJECT: Field = f("projectId", id(Kind::Project));
 const SESSION: Field = o("sessionId", id(Kind::Session));
 const WHO: Field = f("by", Shape::One(&["claude", "du"]));
 const AT: Field = f("at", TIME);
+const LIMIT_KIND: Field = f("kind", routes::only(20, |s| matches!(s, "five_hour" | "seven_day")));
 const SECS: Shape = num(-1e9, 1e9);
 fn is_domain(s: &str) -> bool { !s.is_empty() && !s.chars().any(|c| is_space(c) || "/\\@?#<>\"'".contains(c)) }
 
@@ -194,7 +267,7 @@ impl Entry for Session {
         o("live", Shape::Obj(&[
             f("status", Shape::One(&["idle", "busy", "waiting", "shell", "starting"])), o("waitingFor", text(300)), f("where", Shape::One(&["extern", "hier"])), f("startedAt", TIME), f("statusAt", TIME), o("memMB", num(0.0, 1e7)),
         ])),
-        o("attention", Shape::Obj(&[f("reason", Shape::One(&["done", "waiting"])), AT])),
+        o("attention", Shape::Obj(&[f("reason", Shape::One(&["done", "waiting"])), AT])), o("limit", Shape::Obj(&[LIMIT_KIND, f("resets", TIME), AT, o("again", TIME)])),
     ]);
     fn key(&self) -> Cow<'_, str> { (&*self.id).into() }
     fn project(&self) -> &str { &self.project_id }
@@ -278,8 +351,53 @@ impl Entry for Meeting {
     fn tagged(&self, w: &Whose) -> Self { Self { id: w.tag(&self.id), project_id: w.tag(&self.project_id), ..self.clone() } }
     fn sort(all: &mut [Arc<Self>]) { all.sort_by_key(|x| -x.at); }
 }
+/// JJJJ-MM-TT oder ''
+fn is_date(s: &str) -> bool { s.is_empty() || (s.len() == 10 && s.bytes().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { b == b'-' } else { b.is_ascii_digit() })) }
+impl Entry for Plan {
+    const LIMIT: usize = 100;
+    const SHAPE: Shape = Shape::Obj(&[
+        f("id", id(Kind::Plan)), PROJECT, f("title", text(200)), f("prompt", PROMPT), CLOCK, REPEAT, f("days", DAYS), f("date", routes::only(10, is_date)), f("on", Shape::Flag), f("next", TIME),
+        f("runs", Shape::List(&Shape::Obj(&[AT, f("result", Shape::One(&["ausgelassen", "gestartet", "verpasst", "fehlgeschlagen"])), SESSION, o("why", Shape::Msg)]), 5)),
+    ]);
+    fn key(&self) -> Cow<'_, str> { (&*self.id).into() }
+    fn project(&self) -> &str { &self.project_id }
+    fn tagged(&self, w: &Whose) -> Self {
+        let runs = self.runs.iter().map(|r| PlanRun { session_id: w.tag_opt(&r.session_id), ..r.clone() }).collect();
+        Self { id: w.tag(&self.id), project_id: w.tag(&self.project_id), runs, ..self.clone() }
+    }
+    /// Was als Nächstes dran ist, steht vorne; Ausgeschaltetes hinten
+    fn sort(all: &mut [Arc<Self>]) { all.sort_by(|a, b| (a.next == 0, a.next, &a.title, &a.id).cmp(&(b.next == 0, b.next, &b.title, &b.id))); }
+}
 /// Alle Sammlungen: Feld in [`State`] und Name auf der Leitung
-macro_rules! colls { ($do:ident) => { $do!(projects "projects", sessions "sessions", assets "assets", links "links", sites "sitebin", contacts "contacts", apps "apps", scripts "scripts", meetings "meetings") } }
+macro_rules! colls { ($do:ident) => { $do!(projects "projects", sessions "sessions", assets "assets", links "links", sites "sitebin", contacts "contacts", apps "apps", scripts "scripts", meetings "meetings", plans "plans") } }
+
+/* ---------------------------------------------------------------- Konten */
+
+const ACCOUNTS: Shape = Shape::List(&Shape::Obj(&[
+    f("id", routes::only(64, |s| s.len() >= 8 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))), f("name", text(100)), f("plan", text(100)),
+    f("limits", Shape::List(&Shape::Obj(&[LIMIT_KIND, f("used", num(0.0, 1000.0)), f("resets", TIME), AT]), 5)),
+]), 20);
+impl Account {
+    /// Was davon noch gilt. Weiter als 40 Tage voraus beginnt kein Limit neu, sonst bliebe ein falscher Wert für immer stehen
+    pub fn current(&self, now: i64) -> impl Iterator<Item = &Limit> { self.limits.iter().filter(move |l| l.resets > now && l.resets < now.saturating_add(40 * 86_400_000)) }
+}
+/// Fügt Konten verschiedener PCs zusammen, wie `join` in werkbank/src/shared/verbrauch.ts: gleiche Kennung = eine Zeile, je Limit der jüngste Wert
+pub(crate) fn join_accounts<'a>(all: impl Iterator<Item = (&'a str, &'a Account)>, now: i64) -> Vec<Account> {
+    let mut out: IndexMap<&str, Account> = IndexMap::new();
+    // Wessen Uhr weit vorgeht, der hat nicht automatisch recht
+    let age = |l: &Limit| if l.at > now + 5 * 60_000 { 0 } else { l.at };
+    for (whose, a) in all {
+        let was = out.entry(&a.id).or_insert_with(|| Account { limits: vec![], on: vec![], ..a.clone() });
+        if was.name.is_empty() { was.name.clone_from(&a.name); }
+        if was.plan.is_empty() { was.plan.clone_from(&a.plan); }
+        if !was.on.iter().any(|x| x == whose) { was.on.push(whose.to_owned()); }
+        for l in a.current(now) {
+            match was.limits.iter_mut().find(|x| x.kind == l.kind) { Some(x) => if age(l) > age(x) { *x = l.clone(); }, None => was.limits.push(l.clone()) }
+        }
+        was.limits.sort_by_key(|l| l.kind == LimitKind::SevenDay);
+    }
+    out.into_values().filter(|a| !a.limits.is_empty()).collect()
+}
 
 /* ---------------------------------------------------------------- Unterschiede */
 
@@ -293,6 +411,9 @@ pub(crate) fn apply(old: &State, indexing: &mut f64, raw: &str) -> State {
     macro_rules! each { ($($field:ident $name:literal),*) => { $(if let Some(p) = d.get($name) { patch(&mut s.$field, p.get()); })* } }
     colls!(each);
     if let Some(n) = d.get("indexing").and_then(|n| n.get().parse::<f64>().ok()) { *indexing = n.clamp(0.0, 1.0); }
+    // Konten reisen immer alle zusammen: Es sind höchstens eine Handvoll
+    if let Some(a) = d.get("accounts").filter(|a| a.get().starts_with('[')).and_then(|a| wire::read(a.get().as_bytes(), MAX_ENTRY)).and_then(|v| routes::soft(&ACCOUNTS, v)).and_then(|v| serde_json::from_value::<Vec<Account>>(v).ok())
+        && a != *s.accounts { s.accounts = Arc::new(a); }
     s
 }
 fn patch<T: Entry>(list: &mut List<T>, raw: &str) {
@@ -332,6 +453,7 @@ pub(crate) fn reuse(old: &State, mut new: State) -> State {
     }
     macro_rules! each { ($($field:ident $name:literal),*) => { $(list(&old.$field, &mut new.$field);)* } }
     colls!(each);
+    if old.accounts == new.accounts { new.accounts = old.accounts.clone(); }
     new
 }
 /// order nennt nur, wer umzieht: [Eintrag, sein neuer Vorgänger], '' = ganz nach vorne
@@ -369,7 +491,7 @@ pub(crate) struct Part { pub whose: Whose, pub state: Arc<State> }
 struct Memo<T> { from: List<T>, whose: Option<Whose>, ids: Arc<HashSet<String>>, made: HashMap<usize, (Arc<T>, Arc<T>)>, out: Vec<Arc<T>> }
 impl<T> Default for Memo<T> { fn default() -> Self { Self { from: Default::default(), whose: None, ids: Default::default(), made: HashMap::new(), out: Vec::new() } } }
 #[derive(Default)]
-struct Memos { projects: Memo<Project>, sessions: Memo<Session>, assets: Memo<Asset>, links: Memo<Link>, sites: Memo<Site>, contacts: Memo<Contact>, apps: Memo<App>, scripts: Memo<Script>, meetings: Memo<Meeting> }
+struct Memos { projects: Memo<Project>, sessions: Memo<Session>, assets: Memo<Asset>, links: Memo<Link>, sites: Memo<Site>, contacts: Memo<Contact>, apps: Memo<App>, scripts: Memo<Script>, meetings: Memo<Meeting>, plans: Memo<Plan> }
 
 /// Mischt die Stände aller Gegenstellen zu einem. Was sich nicht geändert hat, behält sein `Arc`, und die Oberfläche zeichnet es nicht neu.
 #[derive(Default)]
@@ -395,6 +517,8 @@ impl Mixer {
             out.$field = if all.len() == was.len() && all.iter().zip(was.iter()).all(|(a, b)| Arc::ptr_eq(a, b)) { was.clone() } else { same = false; Arc::new(all) };
         )* } }
         colls!(each);
+        let accounts = join_accounts(parts.iter().flat_map(|p| p.state.accounts.iter().map(|a| (&*p.whose.id, a))), crate::client::now_ms());
+        out.accounts = if accounts == *self.last.accounts { self.last.accounts.clone() } else { same = false; Arc::new(accounts) };
         if !same { self.last = Arc::new(out); }
         self.last.clone()
     }
@@ -430,4 +554,4 @@ impl Styled for Project {
     }
 }
 macro_rules! plain { ($($t:ident)*) => { $(impl Styled for $t {})* } }
-plain!(Session Asset Link Site Contact App Script Meeting);
+plain!(Session Asset Link Site Contact App Script Meeting Plan);

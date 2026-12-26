@@ -64,7 +64,7 @@ if (at > 0) {
   };
   for (const d of [path.join(root, 'kern/src'), path.join(root, 'leitung/src'), path.join(root, 'gestaltung'), ...process.argv.slice(at + 1)]) walk(d);
   // Diese Sätze nennt ein PC, wenn dort ein Aufruf scheitert; im Code der Apps kommen sie nicht vor
-  const sent = /^main\.|^remote\.(err|relay|status)/;
+  const sent = /^main\.|^remote\.(err|relay|status)|^plan\.(notStopped|projectGone|tooMany|stillRunning|hidden|trust|silent|ended|failed)$/;
   for (const [k, f] of seen) if (!de.has(k)) wrong.push(`${k}: Text fehlt (${f})`);
   const idle = [...de.keys()].filter((k) => !seen.has(k) && !sent.test(k) && ![...stars].some((s) => k.startsWith(s)));
   console.log(`${seen.size} Schlüssel benutzt, ${idle.length} unbenutzt${idle.length ? ': ' + idle.join(' ') : ''}`);

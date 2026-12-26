@@ -16,6 +16,16 @@ impl From<Phrase> for Fail {
         Fail::Failed { phrase }
     }
 }
+/// Höchstens so viele Zeichen, gezählt wie in JavaScript und nie mitten in einem
+pub fn cut(s: &str, most: usize) -> String {
+    let mut units = 0;
+    s.chars()
+        .take_while(|c| {
+            units += c.len_utf16();
+            units <= most
+        })
+        .collect()
+}
 /// Eine Werkbank kann neuer sein als die App und Bausteine schicken, zu denen es hier noch keinen Text gibt
 fn known(key: &str) -> bool {
     use std::{collections::HashSet, sync::OnceLock};

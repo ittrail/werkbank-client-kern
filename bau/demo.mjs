@@ -8,11 +8,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const here = path.resolve(import.meta.dirname, '..'), desk = path.resolve(process.argv[2] ?? path.join(here, '../werkbank')), out = path.join(here, 'demo');
-const NOW = 1_800_000_000_000, TIMES = new Set(['lastActivity', 'createdAt', 'at', 'startedAt', 'statusAt', 'since', 'lastSeen']);
+const CAN = ['submit', 'verbrauch', 'antworten', 'plan'], NOW = 1_800_000_000_000, TIMES = new Set(['lastActivity', 'createdAt', 'at', 'startedAt', 'statusAt', 'since', 'lastSeen', 'resets']);
 const strip = (f) => stripTypeScriptTypes(readFileSync(path.join(desk, 'src', f), 'utf8')).replace(/^import .*$/gm, '');
 // demo.ts läuft sonst im Browser und fragt nach Adresse und Sprache
 const work = mkdtempSync(path.join(tmpdir(), 'wb-demo-')), file = path.join(work, 'demo.mjs');
-writeFileSync(file, `${strip('shared/peer.ts')}\n${strip('renderer/demo.ts')}\nexport { st, turns, screen, peers };`);
+writeFileSync(file, `const msg = (k, p) => ({ k, p });\n${['shared/peer.ts', 'shared/plan.ts', 'shared/suche.ts', 'renderer/demo.ts'].map(strip).join('\n')}\nexport { st, turns, screen, peers };`);
 Date.now = () => NOW;
 
 const relative = (v) => (Array.isArray(v) ? v.map(relative) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, TIMES.has(k) ? x - NOW : relative(x)])) : v);
@@ -20,6 +20,13 @@ const relative = (v) => (Array.isArray(v) ? v.map(relative) : v && typeof v === 
 // Der Büro-PC läuft unter Linux: Ordner mit Schrägstrich, und seine Terminals verhalten sich anders als unter Windows
 const OFFICE = 'b'.repeat(52), linux = (v) => (Array.isArray(v) ? v.map(linux) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, linux(x)]))
   : typeof v === 'string' && /c:\\projects\\(fuhrpark|vehicle-fleet)/i.test(v) ? v.replace(/c:\\projects\\/i, '/srv/').replaceAll('\\', '/') : v);
+
+// Adressen und Namen, die am Desktop in beiden Sprachen gleich lauten. In den Bildern des Stores stünden sie sonst deutsch auf einer englischen Seite
+const ENGLISH = Object.entries({
+  'cable-car-control\\bericht': 'cable-car-control\\report', 'holz/farbtoene': 'wood/shades', '16mm-bildraten': '16mm-frame-rates', 'datenblatt/w120': 'datasheet/w120', 'modbus-register': 'modbus-registers', 'recht/seilbahnverordnung-2026': 'law/cableway-regulation-2026',
+  'postgres-zeitreihen-partitionieren': 'postgres-partitioning-time-series', 'leitstand-muster.': 'control-room-sample.', 'leitstand-schulung.': 'control-room-training.', 'moser-entwurf.': 'moser-draft.', 'Katharina Beispiel': 'Katharina Sample', 'k.beispiel@': 'k.sample@', 'Jonas Muster': 'Jonas Example', 'j.muster@': 'j.example@',
+});
+const english = (v) => (Array.isArray(v) ? v.map(english) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, english(x)])) : typeof v === 'string' ? ENGLISH.reduce((s, [de, en]) => s.replaceAll(de, en), v) : v);
 
 for (const lang of ['de', 'en']) {
   globalThis.location = { search: `?lang=${lang}`, href: 'http://demo/' };
@@ -51,14 +58,17 @@ for (const lang of ['de', 'en']) {
     d14: l('Rolle;Titel;Jahr;Dauer\n12;Hochwasser am Kai;1958;11 min\n17;Kirtag;1961;9 min\n23;Bau der Brücke;1963;24 min\n31;Hafen im Winter;1966;14 min\n32;Unbeschriftet;;6 min\n', 'Reel;Title;Year;Length\n12;Flood at the quay;1958;11 min\n17;Village fair;1961;9 min\n23;Building the bridge;1963;24 min\n31;Harbour in winter;1966;14 min\n32;Unlabelled;;6 min\n'),
   };
   const page = readFileSync(path.join(out, 'windlast.html'), 'utf8').replace(/\{\{(.*?)\|(.*?)\}\}/g, (_, de, en) => l(de, en));
-  const eva = { id: EVA, name: l('Evas PC', "Eva's PC"), color: '', status: 'verbunden', since: NOW - 34 * 864e5, lastSeen: NOW, proxy: 'https://proxy.example.com', granted: { projects: 'alle', level: 'arbeiten' } };
+  const eva = { id: EVA, name: l('Evas PC', "Eva's PC"), color: '', status: 'verbunden', since: NOW - 34 * 864e5, lastSeen: NOW, proxy: 'https://proxy.example.com', granted: { projects: 'alle', level: 'arbeiten', limits: true }, can: CAN };
   // Kein echter Proxy in den Beispielen: Niemand soll beim Ausprobieren dort landen
-  const plain = ({ id, name, color, status, since, lastSeen, granted }) => ({ id, name, color, status, since, lastSeen, proxy: eva.proxy, granted, ...(id === OFFICE ? { system: 'linux' } : {}) });
-  const data = linux(relative({
-    state: { projects: projects.sort((a, b) => b.lastActivity - a.lastActivity), sessions, assets, links: st.links.map(mine).sort((a, b) => b.at - a.at), sitebin: sites, contacts: st.contacts.map(mine), apps: st.apps.map(({ pid, ...a }) => mine(a)), scripts: st.scripts.map((s) => ({ ...s, projectId: own(s.projectId) })), meetings },
+  const plain = ({ id, name, color, status, since, lastSeen, granted, can }) => ({ id, name, color, status, since, lastSeen, proxy: eva.proxy, granted, can, ...(id === OFFICE ? { system: 'linux' } : {}) });
+  const data = (lang === 'en' ? english : (x) => x)(linux(relative({
+    state: { projects: projects.sort((a, b) => b.lastActivity - a.lastActivity), sessions, assets, links: st.links.map(mine).sort((a, b) => b.at - a.at), sitebin: sites, contacts: st.contacts.map(mine), apps: st.apps.map(({ pid, ...a }) => mine(a)), scripts: st.scripts.map((s) => ({ ...s, projectId: own(s.projectId) })), meetings,
+      // Wann sie das nächste Mal dran sind, rechnet der Kern aus: Es hängt an der Ortszeit
+      plans: st.plans.map((p) => ({ ...mine(p), next: 0, runs: p.runs.map((r) => (r.sessionId ? { ...r, sessionId: own(r.sessionId) } : r)) })),
+      accounts: st.accounts.map((a) => ({ ...a, on: a.on.map((id) => id || EVA) })) },
     peers: [eva, ...peers.map(plain)], turns: template, screen, texts, page,
     meeting: await (await import(`${pathToFileURL(file)}?${lang}`)).demoApi.meetingText('m1'),
-  }));
+  })));
   if (!data.state.projects.some((p) => p.id.endsWith('~/srv/fuhrpark'))) throw new Error('Der Büro-PC hat kein Projekt unter Linux mehr');
   if (!data.state.projects.some((p) => p.id === P('tischlerei-moser'))) throw new Error('demo.ts hat sich geändert, hier nachziehen');
   mkdirSync(path.join(out, 'dateien'), { recursive: true });

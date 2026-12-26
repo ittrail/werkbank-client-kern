@@ -32,7 +32,7 @@ impl Engine for Fake {
     fn close(&self) {}
     fn state(&self) -> Arc<State> { lock(&self.state).clone() }
     fn peers(&self) -> Vec<l::PeerInfo> {
-        vec![l::PeerInfo { id: KEY.repeat(6)[..52].into(), key: KEY.into(), name: "Büro".into(), color: String::new(), status: lock(&self.status).unwrap_or(l::PeerStatus::Connected), since: 0, last_seen: 0, proxy: String::new(), proxy_error: None, proxy_locked: false, granted: Some(l::Granted { projects: l::Shared::All, level: l::Level::Work }), version: String::new(), said_removed: false, os: l::Os::Windows, indexing: 1.0 }]
+        vec![l::PeerInfo { id: KEY.repeat(6)[..52].into(), key: KEY.into(), name: "Büro".into(), color: String::new(), status: lock(&self.status).unwrap_or(l::PeerStatus::Connected), since: 0, last_seen: 0, proxy: String::new(), proxy_error: None, proxy_locked: false, granted: Some(l::Granted { projects: l::Shared::All, level: l::Level::Work, limits: None }), can: vec!["plan".into()], version: String::new(), said_removed: false, os: l::Os::Windows, indexing: 1.0 }]
     }
     fn pairing(&self) -> Option<l::Pairing> { None }
     fn device(&self) -> l::DeviceInfo { l::DeviceInfo { id: String::new(), name: String::new() } }
@@ -58,8 +58,8 @@ impl Engine for Fake {
         let (gap, says) = (self.gap.clone(), lock(&self.says).take());
         Box::pin(async move { drop(gap.lock().await); says.unwrap_or(Ok(l::Submitted::Sent)) })
     }
-    fn answer(&self, pty: &str, data: &str) -> Fut<l::Result<std::time::Instant>> {
-        lock(&self.typed).push(format!("{pty} Antwort „{}“", data.escape_debug()));
+    fn answer(&self, pty: &str, data: &str, seen: &str) -> Fut<l::Result<std::time::Instant>> {
+        lock(&self.typed).push(format!("{pty} Antwort „{}“{seen}", data.escape_debug()));
         let (gap, fails) = (self.gap.clone(), lock(&self.acked).take());
         Box::pin(async move { drop(gap.lock().await); fails.map_or_else(|| Ok(std::time::Instant::now()), Err) })
     }
@@ -139,7 +139,7 @@ fn open(port: u16) -> TcpStream { TcpStream::connect(("127.0.0.1", port)).unwrap
 
 /* ---------------------------------------------------------------- Server auf 127.0.0.1 */
 
-fn app(core: &Arc<Core>) -> u16 { port_of(&rt().block_on(core.local.app_url(&tag("p"), "http://localhost:3000/", &Rights { online: true, may: true, work: true, pc: String::new(), why: None })).unwrap_or_else(|_| panic!("keine Adresse"))) }
+fn app(core: &Arc<Core>) -> u16 { port_of(&rt().block_on(core.local.app_url(&tag("p"), "http://localhost:3000/", &Rights { online: true, may: true, work: true, plan: true, pc: String::new(), why: None })).unwrap_or_else(|_| panic!("keine Adresse"))) }
 
 /// Browser halten Verbindungen offen: Wer zuerst die Seite aufruft (das darf er), redete danach ungeprüft mit. Der Server hier schließt nicht einmal, wenn er soll
 #[test]
@@ -322,7 +322,7 @@ fn erste_anfrage_ist_dicht() {
     std::thread::sleep(Duration::from_millis(100));
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err(), "geschlossen, sobald niemand mehr hinsieht");
     // Eine App, die drüben nicht läuft, und eine Adresse, die nur so aussieht
-    let go = |url: &str, work: bool| rt().block_on(core.local.app_url(&tag("p"), url, &Rights { online: true, may: true, work, pc: String::new(), why: None })).ok();
+    let go = |url: &str, work: bool| rt().block_on(core.local.app_url(&tag("p"), url, &Rights { online: true, may: true, work, plan: work, pc: String::new(), why: None })).ok();
     assert_eq!((go("http://localhost:22/", true), go("http://localhost:3000/", false)), (None, None));
     assert_eq!(go("https://boese.example/x", true).as_deref(), Some("https://boese.example/x"));
 }

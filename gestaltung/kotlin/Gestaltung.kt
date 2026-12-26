@@ -46,6 +46,10 @@ object Palette {
     /** Emaille-Schild eines Geräts */
     val blech: Long,
     val blechInk: Long,
+    /** Verbrauch: Balken der Sitzung selbst */
+    val eigen: Long,
+    /** Verbrauch: Balken der Agents. Beide auch bei Farbfehlsichtigkeit zu unterscheiden, geprüft hell und dunkel */
+    val agents: Long,
   )
   val tag = Set(
     lack = 0xFF3E5246,
@@ -80,6 +84,8 @@ object Palette {
     lackGruen = 0xFFA6E6BE,
     blech = 0xFFE3E8DF,
     blechInk = 0xFF17201B,
+    eigen = 0xFF1E7A50,
+    agents = 0xFF5C48A6,
   )
   val nacht = Set(
     lack = 0xFF222C26,
@@ -114,6 +120,8 @@ object Palette {
     lackGruen = 0xFFA6E6BE,
     blech = 0xFFBECABE,
     blechInk = 0xFF17201B,
+    eigen = 0xFF4FA67A,
+    agents = 0xFFA08CE6,
   )
   /** Die zwölf Farben der Projektmarken, Reihenfolge wie `Project.hue` */
   val marken = longArrayOf(0xFFA8321F, 0xFFAD5210, 0xFF7B4F22, 0xFF5E6E17, 0xFF1F7848, 0xFF127274, 0xFF1F6FA6, 0xFF2A52A2, 0xFF5C48A6, 0xFF923C88, 0xFFB53262, 0xFF47525C)
@@ -175,12 +183,14 @@ object Glyphs {
     "chevron" to "M6 4l4 4-4 4",
     "down" to "M4 6l4 4 4-4",
     "up" to "M4 10l4-4 4 4",
+    "bottom" to "M4 4l4 4 4-4M4 12h8",
     "keys" to "M1.5 4h13v8.5h-13zM4 6.8h.01M6.7 6.8h.01M9.3 6.8h.01M12 6.8h.01M5 9.8h6",
     "dots" to "M3.5 8h.01M8 8h.01M12.5 8h.01",
     "board" to "M2 3h12v10H2zM5.2 6.2h.01M8 6.2h.01M10.8 6.2h.01M5.2 9.8h.01M8 9.8h.01M10.8 9.8h.01",
     "sidebar" to "M2 3h12v10H2zM6 3v10",
     "split" to "M2 3h12v10H2zM8 3v10",
     "terminal" to "M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10h3",
+    "chart" to "M2 13.5h12M4 11V8M8 11V3M12 11V6",
     "agents" to "M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11",
     "assets" to "M2 3h12v10H2zM2 11l3.5-3.5L8 10l2.5-3L14 10.5M5.5 5.8h.01",
     "apps" to "M2 3h12v10H2zM2 6h12M7 8l3 1.7L7 11.4z",
@@ -188,6 +198,7 @@ object Glyphs {
     "links" to "M6.5 9.5l3-3M7 4.5l1.3-1.3a3 3 0 0 1 4.4 4.4L11.4 9M9 11.5l-1.3 1.3a3 3 0 0 1-4.4-4.4L4.6 7",
     "contacts" to "M8 2.5a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4ZM2.8 13.5c.4-2.7 2.4-4 5.2-4c2.8 0 4.8 1.3 5.2 4",
     "meetings" to "M8 2a2 2 0 0 0-2 2v4a2 2 0 0 0 4 0V4a2 2 0 0 0-2-2ZM3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2",
+    "plans" to "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM8 4.8V8l2.4 1.6",
     "back" to "M10 3 5 8l5 5",
     "forward" to "M6 3l5 5-5 5",
     "reload" to "M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5",

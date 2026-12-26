@@ -13,7 +13,7 @@ A useful report says:
 
 - the version you tested, or the commit when you built from source, and the operating system;
 - which app and which phone, or which part of the core when you tested it directly;
-- what runs on the other side: Werkbank for Windows or the service, and which version;
+- what runs on the other side: Werkbank with a window or the service, on which system and which version;
 - what you did, what happened and what you expected.
 
 Leave invitation links, access codes, keys and other people's data out of the report. You can

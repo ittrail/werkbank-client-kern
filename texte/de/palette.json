@@ -1,5 +1,9 @@
 {
   "search": "Suchen",
-  "placeholder": "Sitzung, Projekt oder etwas, das du einmal geschrieben hast",
-  "none": "Nichts gefunden. Durchsucht werden Namen, Projekte und alle deine Prompts."
+  "placeholder": "Sitzung, Projekt oder etwas, das du oder Claude geschrieben habt",
+  "none": "Nichts gefunden. Durchsucht werden Namen, Projekte, deine Prompts und Claudes Antworten.",
+  "places": "Sitzungen und Projekte",
+  "answers": "In Claudes Antworten",
+  "showAll": "Alle {n} Treffer zeigen",
+  "peekAnswer": "Fundstelle"
 }

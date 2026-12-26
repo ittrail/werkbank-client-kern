@@ -136,6 +136,8 @@ pub struct Answer {
     view: Option<u64>,
     /// Die Frage, wie sie dabei in der Liste stand (`Core::asks`)
     asked: Option<Option<i64>>,
+    /// Und ihre Marke (`Engine::asked`): Hat inzwischen jemand anderes geantwortet, weiß es nur der PC
+    mark: String,
     // Vor `tell`: Wer das Ergebnis hat, darf gleich wieder antworten
     busy: Busy,
     tell: oneshot::Sender<bool>,
@@ -151,7 +153,7 @@ async fn reply(core: &Arc<Core>, pty: &str, out: &Arc<Out>, a: Answer, since: i6
     if a.asked == Some(None) || core.asks(pty) != a.asked {
         return;
     }
-    let mut sent = core.engine.answer(pty, &a.text);
+    let mut sent = core.engine.answer(pty, &a.text, &a.mark);
     // Eingereiht ist sie mit dem ersten Schritt. Was danach getippt wird, wartet nicht auf ihre Quittung
     let first = poll_fn(|cx| Poll::Ready(sent.as_mut().poll(cx))).await;
     let (core, pty, out) = (core.clone(), pty.to_string(), out.clone());
@@ -279,9 +281,10 @@ impl Term {
             return false;
         }
         let Some(busy) = Busy::take(&self.busy) else { return false };
-        let (at, asked) = (*lock(&self.out.pulse), self.core.upgrade().and_then(|c| c.asks(&self.id)));
+        let core = self.core.upgrade();
+        let (at, asked, mark) = (*lock(&self.out.pulse), core.as_ref().and_then(|c| c.asks(&self.id)), core.map(|c| c.engine.asked(&self.id)).unwrap_or_default());
         let (tell, told) = oneshot::channel();
-        self.put(Op::Answer(Answer { text: String::from_utf8_lossy(&data).into_owned(), view: at.fresh.then_some(at.view), asked, busy, tell }));
+        self.put(Op::Answer(Answer { text: String::from_utf8_lossy(&data).into_owned(), view: at.fresh.then_some(at.view), asked, mark, busy, tell }));
         told.await.unwrap_or(false)
     }
     /// So viele Zeilen liefen sofort los, käme `text` jetzt mit `paste`: eine je Umbruch, leere zählen mit. Was nach dem letzten Umbruch steht, wartet auf Enter und zählt nicht.

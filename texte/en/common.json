@@ -57,5 +57,9 @@
   "closeOtherTabs": "Close other tabs",
   "splitRight": "Split right",
   "toBoard": "Go to the board",
-  "sending": "Sending…"
+  "sending": "Sending…",
+  "plans": "Schedules",
+  "statusLimit": "at the limit until {when}",
+  "statusLimitOver": "stopped, the limit is free again",
+  "statusGoesOn": "continues at {when}"
 }

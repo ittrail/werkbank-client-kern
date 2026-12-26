@@ -30,8 +30,6 @@ enum Ring {
 #[derive(Clone)]
 pub struct Bell(Sender<Ring>);
 
-const ALL: [Part; 7] = [Part::Sessions, Part::Finds, Part::Apps, Part::Terms, Part::Peers, Part::Pairing, Part::Settings];
-
 impl Bell {
     pub fn new(watcher: Arc<dyn Watcher>) -> Self {
         let (tx, rx) = channel();
@@ -51,7 +49,7 @@ impl Bell {
 
 /// Endet, sobald der letzte Absender weg ist
 fn run(rx: &Receiver<Ring>, watcher: &dyn Watcher) {
-    let (mut dirty, mut due, mut last) = ([false; 7], None::<Instant>, None::<Instant>);
+    let (mut dirty, mut due, mut last) = (Vec::<Part>::new(), None::<Instant>, None::<Instant>);
     let mut told: HashMap<String, Instant> = HashMap::new();
     loop {
         let ring = match due {
@@ -60,7 +58,9 @@ fn run(rx: &Receiver<Ring>, watcher: &dyn Watcher) {
         };
         match ring {
             Ok(Ring::Changed(p)) => {
-                dirty[ALL.iter().position(|x| *x == p).unwrap_or(0)] = true;
+                if !dirty.contains(&p) {
+                    dirty.push(p);
+                }
                 let soon = Instant::now() + GATHER;
                 due.get_or_insert_with(|| last.map_or(soon, |l| soon.max(l + GAP)));
             }
@@ -76,8 +76,8 @@ fn run(rx: &Receiver<Ring>, watcher: &dyn Watcher) {
             // Jedes zählt, auch wenn der Grund derselbe ist: Der Text ist ein anderer
             Ok(Ring::Unsent(lost)) => shield(|| watcher.unsent(lost)),
             Err(RecvTimeoutError::Timeout) => {
-                let parts = ALL.iter().zip(&dirty).filter(|(_, d)| **d).map(|(p, _)| *p).collect();
-                (dirty, due, last) = ([false; 7], None, Some(Instant::now()));
+                let parts = std::mem::take(&mut dirty);
+                (due, last) = (None, Some(Instant::now()));
                 shield(|| watcher.changed(parts));
             }
             Err(RecvTimeoutError::Disconnected) => return,
@@ -106,14 +106,14 @@ mod tests {
         let bell = Bell::new(log.clone());
         for _ in 0..50 {
             bell.changed(Part::Sessions);
-            bell.changed(Part::Peers);
+            bell.changed(Part::Usage);
             bell.message(MessageKind::Error, crate::say::say("remote.errLost"));
             thread::sleep(Duration::from_millis(10));
         }
         thread::sleep(Duration::from_millis(400));
         let calls = log.0.lock().unwrap();
         assert!(calls.len() >= 2 && calls.len() <= 5, "{}", calls.len());
-        assert_eq!(calls[0], [Part::Sessions, Part::Peers]);
+        assert_eq!(calls[0], [Part::Sessions, Part::Usage]);
         assert_eq!(*log.1.lock().unwrap(), 1);
     }
 }

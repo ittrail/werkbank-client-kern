@@ -92,7 +92,7 @@ Bei einer neuen Version von `rustls-platform-verifier` Commit, Prüfsumme und di
 
 | Repo | Inhalt |
 |---|---|
-| [werkbank](https://github.com/ittrail/werkbank) | Das Windows-Programm. Sein `docs/VERBINDUNGEN.md` beschreibt das Protokoll |
+| [werkbank](https://github.com/ittrail/werkbank) | Das Programm mit Fenster. Sein `docs/VERBINDUNGEN.md` beschreibt das Protokoll |
 | [werkbank-headless](https://github.com/ittrail/werkbank-headless) | Der Dienst ohne Fenster für Windows, macOS und Linux |
 | [werkbank-proxy](https://github.com/ittrail/werkbank-proxy) | Der Vermittler, über den die Geräte einander finden |
 | **werkbank-client-kern** (dieses) | Der gemeinsame Rust-Kern der beiden Apps |

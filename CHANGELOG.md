@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Usage: the limits of the Claude accounts and the tokens of all connected computers.
+- Schedules, the limit of a session with continuing afterwards, and search in Claude's answers down to the message.
+- `Term.answer` sends along which question was on the screen when the key was pressed. If the computer is asking something else by then, the
+  answer comes back with `remote.errAsked`.
+- The version number follows Werkbank from now on.
+
 ## 1.0.0
 
 The first version, in both apps.

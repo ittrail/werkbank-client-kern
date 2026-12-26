@@ -87,7 +87,7 @@ connect a finished app to them. [README.de.md](README.de.md) has the details.
 
 | Repository | What it is |
 |---|---|
-| [werkbank](https://github.com/ittrail/werkbank) | The Windows program. Its `docs/VERBINDUNGEN.md` describes the protocol |
+| [werkbank](https://github.com/ittrail/werkbank) | The program with a window. Its `docs/VERBINDUNGEN.md` describes the protocol |
 | [werkbank-headless](https://github.com/ittrail/werkbank-headless) | The service without a window for Windows, macOS and Linux |
 | [werkbank-proxy](https://github.com/ittrail/werkbank-proxy) | The relay through which the devices find each other |
 | **werkbank-client-kern** (this one) | The shared Rust core of the two apps |

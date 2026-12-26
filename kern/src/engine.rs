@@ -73,7 +73,12 @@ pub trait Engine: Send + Sync {
     /// Fügt bei Claude ein und schickt ab, außer dort ist gerade eine Frage offen. Was daraus wurde, sagt allein das Ergebnis
     fn submit(&self, pty: &str, text: &str) -> Fut<Result<Submitted>>;
     /// Antwort auf eine offene Frage: höchstens einmal, nur auf der Leitung, die gerade steht. Eingereiht ist sie mit dem ersten Schritt. Ok = wann der PC sie quittiert hat; was daran scheitert, sagt allein das Ergebnis
-    fn answer(&self, pty: &str, data: &str) -> Fut<Result<Instant>>;
+    /// seen = `asked` in dem Augenblick, in dem der Mensch die Taste drückte
+    fn answer(&self, pty: &str, data: &str, seen: &str) -> Fut<Result<Instant>>;
+    /// Marke der Frage, die dort gerade zu sehen ist: Damit lehnt der PC eine Antwort ab, die inzwischen einer anderen gälte
+    fn asked(&self, _pty: &str) -> String {
+        String::new()
+    }
     /// Einmal zum PC und zurück, hinter allem her, was er schon geschickt hat
     fn echo(&self, pty: &str) -> Fut<Result<()>>;
     fn resize(&self, pty: &str, cols: u16, rows: u16);
@@ -152,9 +157,12 @@ impl Engine for Hub {
         let (hub, pty, text) = (self.clone(), pty.to_owned(), text.to_owned());
         Box::pin(async move { Hub::submit(&hub, &pty, &text).await })
     }
-    fn answer(&self, pty: &str, data: &str) -> Fut<Result<Instant>> {
-        let (hub, pty, data) = (self.clone(), pty.to_owned(), data.to_owned());
-        Box::pin(async move { Ok(Hub::answer(&hub, &pty, &data).await?.into()) })
+    fn answer(&self, pty: &str, data: &str, seen: &str) -> Fut<Result<Instant>> {
+        let (hub, pty, data, seen) = (self.clone(), pty.to_owned(), data.to_owned(), seen.to_owned());
+        Box::pin(async move { Ok(Hub::answer(&hub, &pty, &data, &seen).await?.into()) })
+    }
+    fn asked(&self, pty: &str) -> String {
+        Hub::asked(self, pty)
     }
     fn echo(&self, pty: &str) -> Fut<Result<()>> {
         let (hub, pty) = (self.clone(), pty.to_owned());

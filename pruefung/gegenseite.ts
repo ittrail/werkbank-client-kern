@@ -11,6 +11,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import tls from 'node:tls';
 import { Readable } from 'node:stream';
+import { Questions, type Asking } from '@werkbank/kern/fragen';
 import { Hub, type HubOptions } from '@werkbank/remote/hub';
 import { blank } from '@werkbank/remote/sync';
 import type { HostApi, HostFile, TermSink } from '@werkbank/remote/types';
@@ -34,7 +35,7 @@ const folder = (): string => { const d = path.join(root, String(++serial)); fs.m
 /* ---------------------------------------------------------------- Netz */
 
 /** Alles setzt bauen.mjs ein */
-declare const PROXY_START: string, WERKBANK_PROVES: boolean, WERKBANK_TELLS: boolean, WERKBANK_SUBMITS: boolean, WERKBANK_REFUSES: boolean, WERKBANK_OPENS: boolean;
+declare const PROXY_START: string, WERKBANK_PROVES: boolean, WERKBANK_TELLS: boolean, WERKBANK_SUBMITS: boolean, WERKBANK_PLANS: boolean, WERKBANK_REFUSES: boolean, WERKBANK_ASKS: boolean, WERKBANK_OPENS: boolean;
 const START = PROXY_START;
 const running = new Set<ChildProcess>();
 async function freePort(): Promise<number> {
@@ -137,6 +138,8 @@ class Pc implements HostApi {
   pasted = (): void => {};
   /** Freigaben, die ein Enter erteilt hat */
   granted = 0;
+  /** Der echte Wächter der Werkbank, sobald question() gerufen ist, und wer an welchem Strom zusieht */
+  private guard?: Questions; private asking?: Asking; private viewers = new Map<TermSink, string>();
   private states = new Set<() => void>(); private infos = new Set<(t: TermInfo) => void>(); private exits = new Set<(e: TermExit) => void>();
   hub!: Hub;
   constructor(readonly name: string, readonly extra: object = {}, readonly dir = folder()) { this.make(); }
@@ -160,10 +163,16 @@ class Pc implements HostApi {
     this.st = { ...this.st, sessions: this.st.sessions.map((s) => ({ ...s, live: { pid: 1, status: on ? 'waiting' : 'idle', where: 'hier', startedAt: 1, statusAt: 1 } as Session['live'] })) };
     if (later) setTimeout(() => this.set({}), later); else this.set({});
   }
+  /** Claude stellt die n-te Frage, und sie steht auf dem Bildschirm; 0 = keine */
+  question(id: string, n: number): void {
+    this.guard ??= new Questions({ asking: () => this.asking, tell: (x) => { for (const s of this.ptys.get(x)!.sinks) s.asks?.(this.guard!.mark(x, this.viewers.get(s)!)); } });
+    this.asking = n ? { stamp: `frage-${n}`, at: Date.now() } : undefined;
+    this.guard.look(id); this.print(id, n ? `Frage ${n}?` : 'fertig');
+  }
   /** Jedes Mal frisch aus dem Stand, auch wenn ihn noch niemand gemeldet bekam */
   private asks(t: Pty): boolean { return this.st.sessions.some((s) => s.id === t.info.sessionId && s.live?.status === 'waiting'); }
   private type(t: Pty, d: string): void { if (d === '\r' && this.asks(t)) this.granted++; t.typed += d; if (d.endsWith('\x1b[201~')) this.pasted(); }
-  print(id: string, d: string): void { const t = this.ptys.get(id)!; t.text += d; for (const s of t.sinks) s.data(d); }
+  print(id: string, d: string): void { const t = this.ptys.get(id)!; t.text += d; this.guard?.output(id); for (const s of t.sinks) s.data(d); }
   exit(id: string, code: number): void { const t = this.ptys.get(id)!; t.info = { ...t.info, exited: true }; for (const s of t.sinks) s.end(code); for (const f of this.exits) f({ ptyId: id, sessionId: t.info.sessionId, code, early: false }); }
   asset(id: string, projectId: string, name: string, data: Buffer, o: { type?: string; kind?: Asset['kind']; endless?: number } = {}): void {
     this.files.set(id, { type: o.type ?? 'application/octet-stream', data, endless: o.endless });
@@ -180,7 +189,7 @@ class Pc implements HostApi {
     if (this.slow.has(method)) await new Promise((r) => setTimeout(r, this.slow.get(method)));
     const t = this.ptys.get(args[0]);
     switch (method) {
-      case 'write': if (t) this.type(t, args[1]); return undefined;
+      case 'write': if (t) { if (args[2]) this.guard?.check(args[0], viewer, args[2]); this.type(t, args[1]); this.guard?.typed(args[0], viewer); } return undefined;
       // Wie die Werkbank: nachsehen, einfügen, warten, noch einmal nachsehen, Enter
       case 'submit': {
         if (t?.info.kind !== 'claude') throw new Refused('fremd');
@@ -196,7 +205,16 @@ class Pc implements HostApi {
       case 'newSession': return { ok: false, error: { k: 'main.folderGone', p: { dir: args[0].cwd } } };
       case 'park': return args[0].length;
       case 'search': return [{ sessionId: this.st.sessions[0]?.id ?? '', text: `${args[0]} auf ${this.name}`, at: this.name.length }];
+      // Jeder PC findet dieselbe Stelle, der mit dem längeren Namen die jüngere
+      case 'searchAnswers': return [{ sessionId: this.st.sessions[0]?.id ?? '', text: `… | **${args[0]}** auf \`${this.name}\``, at: this.name.length, before: 7, ...(this.name.length < 5 ? { exact: true } : {}) }];
+      case 'setGoOn': { if (!this.st.sessions.find((s) => s.id === args[0])?.limit) return { ok: false, error: { k: 'plan.notStopped' } }; this.set({ sessions: this.st.sessions.map((s) => (s.id !== args[0] ? s : { ...s, limit: { ...s.limit!, again: args[1] ? s.limit!.resets + 1 : undefined } })) }); return { ok: true }; }
+      case 'savePlan': { const p = { days: [], date: '', next: 0, runs: [], ...args[0], id: args[0].id ?? 'neu' }; this.set({ plans: [...this.st.plans.filter((x) => x.id !== p.id), p] }); return { ok: true, id: p.id }; }
+      case 'setPlan': return { ok: false, error: { k: 'plan.past' } };
       case 'history': return { turns: [{ role: 'du', text: 'Frage 🙂', at: 5 }], before: 0 };
+      // Jeder Abschnitt zählt seine Nummer, damit eine Verschiebung auffiele
+      case 'usage': return { since: 1000, ready: 0.5, bars: args[1].slice(1).map((_: number, i: number) => [i + 1, 1, 2, 3, 4]),
+        projects: [...this.st.projects.map((p) => ({ id: p.id, name: p.name, sum: [5, 1, 0, 0, 0] })), { id: '', name: '', sum: [2, 0, 0, 0, 0] }],
+        sessions: this.st.sessions.map((s) => ({ id: s.id, projectId: s.projectId, title: s.title, sum: [1, 0, 0, 0, 0] })), models: [{ model: 'claude-opus-5-6', sum: [7, 1, 0, 0, 0] }] };
       case 'createProject': return args[0].root.toLowerCase();
       case 'assetFile': return this.st.assets.find((a) => a.id === args[0])!.path;
       case 'assetText': return 'Text mit halbem Zeichen: \ud83d Ende';
@@ -204,11 +222,12 @@ class Pc implements HostApi {
       default: return undefined;
     }
   }
-  attach(_viewer: string, ptyId: string, sink: TermSink): () => void {
+  attach(viewer: string, ptyId: string, sink: TermSink): () => void {
     const t = this.ptys.get(ptyId)!;
     sink.size(...t.size); if (t.text) sink.data(t.text);
-    t.sinks.add(sink);
-    return () => { t.sinks.delete(sink); };
+    t.sinks.add(sink); this.viewers.set(sink, viewer);
+    if (this.guard) { this.guard.look(ptyId); sink.asks?.(this.guard.mark(ptyId, viewer)); }
+    return () => { t.sinks.delete(sink); this.viewers.delete(sink); };
   }
   async file(_kind: string, id: string, rel?: string): Promise<HostFile | undefined> {
     const f = this.files.get(rel ? `${id}/${rel}` : id);
@@ -242,7 +261,7 @@ async function endlessHash(size: number): Promise<string> { const h = createHash
 
 /** Wer von beiden Trennungen schon belegt */
 const proves = { werkbank: WERKBANK_PROVES, proxy: fs.readFileSync(START, 'utf8').includes('beweis') };
-const w: Record<string, unknown> = { proves, /** Nennt diese Werkbank ihr System und das Ende des Verlaufs? */ tells: WERKBANK_TELLS, /** Schickt sie Aufträge selbst ab? */ submits: WERKBANK_SUBMITS, /** Nennt sie Eingaben, die sie nicht annimmt? */ refuses: WERKBANK_REFUSES, /** Bringt sie einen Zugangscode mit? */ opens: WERKBANK_OPENS, system: process.platform, endlessHash, withTls, road, pc, project, session, web, wait, until, ALL, LOOK, Buffer, net, sha: (b: Buffer) => createHash('sha256').update(b).digest('hex'), memory: () => process.memoryUsage().rss };
+const w: Record<string, unknown> = { proves, /** Nennt diese Werkbank ihr System und das Ende des Verlaufs? */ tells: WERKBANK_TELLS, /** Schickt sie Aufträge selbst ab? */ submits: WERKBANK_SUBMITS, /** Kennt sie Zeitpläne, das Weitermachen nach dem Limit und die Suche in Antworten? */ plans: WERKBANK_PLANS, /** Nennt sie Eingaben, die sie nicht annimmt? */ refuses: WERKBANK_REFUSES, /** Bindet sie Tasten an die Frage, die zu sehen war? */ asks: WERKBANK_ASKS, /** Bringt sie einen Zugangscode mit? */ opens: WERKBANK_OPENS, system: process.platform, endlessHash, withTls, road, pc, project, session, web, wait, until, ALL, LOOK, Buffer, net, sha: (b: Buffer) => createHash('sha256').update(b).digest('hex'), memory: () => process.memoryUsage().rss };
 const Run = Object.getPrototypeOf(async () => {}).constructor as new (...a: string[]) => (w: unknown) => Promise<unknown>;
 const lines = readline.createInterface({ input: process.stdin });
 lines.on('line', (l) => {

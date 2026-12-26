@@ -2,6 +2,7 @@
 //! Einstieg ist [`Client`]; `Client::demo` zeigt dieselbe Schnittstelle mit erfundenen Daten.
 #[cfg(target_os = "android")]
 mod android;
+mod answers;
 mod bell;
 mod cache;
 mod client;
@@ -10,12 +11,14 @@ mod demo_term;
 mod engine;
 mod fuzzy;
 mod local;
+mod plan;
 mod rt;
 mod say;
 mod term;
 mod traits;
 mod types;
 mod unsent;
+mod usage;
 mod view;
 
 pub use client::Client;

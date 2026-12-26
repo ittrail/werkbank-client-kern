@@ -14,6 +14,8 @@
     "one": "{n} Bild dabei",
     "other": "{n} Bilder dabei"
   },
+  "promptBack": "Zu deiner vorigen Nachricht",
+  "promptOn": "Zu deiner nächsten Nachricht",
   "steps": {
     "one": "{n} Arbeitsschritt",
     "other": "{n} Arbeitsschritte"
@@ -33,5 +35,9 @@
   "send": "Abschicken",
   "wake": "Aufwecken",
   "farGone": "Die Sitzung liegt am PC. Sie erscheint hier von selbst, sobald er wieder da ist.",
-  "farHistory": "Der Verlauf liegt auf {name}. Er erscheint hier, sobald der PC wieder da ist."
+  "farHistory": "Der Verlauf liegt auf {name}. Er erscheint hier, sobald der PC wieder da ist.",
+  "spot": "Du liest eine frühere Stelle.",
+  "spotTerm": "Zum Terminal",
+  "spotEnd": "Zum Ende des Verlaufs",
+  "spotGone": "Diese Stelle ist nicht mehr zu finden."
 }
