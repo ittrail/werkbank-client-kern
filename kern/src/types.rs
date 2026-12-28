@@ -579,12 +579,51 @@ pub struct Turn {
     /// Arbeitsschritte zwischen dieser und der vorigen Nachricht
     pub tools: u32,
     pub images: u32,
+    /// Subagents, die Claude zwischen der vorigen und dieser Antwort gestartet hat, in dieser Reihenfolge
+    #[uniffi(default)]
+    pub agents: Vec<AgentRun>,
+    /// Kennungen von Assets, die zu dieser Stelle gehören, höchstens 12. Was der Stand (noch) nicht kennt, zeigt die App nicht; es kann nachkommen
+    #[uniffi(default)]
+    pub assets: Vec<String>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum AgentStatus {
+    Running,
+    Done,
+    Stopped,
+}
+/// Ein Subagent im Verlauf
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AgentRun {
+    /// Gilt nur zusammen mit der Sitzung, siehe `agent_history`
+    pub id: String,
+    /// Womit Claude ihn beauftragt hat, in wenigen Wörtern; sonst seine Art; leer = beides nicht bekannt
+    pub title: String,
+    /// Etwa „Explore“; leer = nicht bekannt
+    pub kind: String,
+    /// Name zum Anzeigen, etwa „Sonnet 5.6“; leer = noch keine Antwort
+    pub model: String,
+    pub at: i64,
+    /// Wann er zuletzt etwas getan hat
+    pub until: i64,
+    pub status: AgentStatus,
+    pub steps: u32,
+}
+/// Was seit der letzten Antwort geschieht, solange noch keine neue dasteht. Ob die Sitzung noch arbeitet, sagt `Session.live`
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Meanwhile {
+    pub at: i64,
+    pub tools: u32,
+    pub agents: Vec<AgentRun>,
 }
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct History {
     pub turns: Vec<Turn>,
     /// Damit geht es bei Älterem weiter; 0 = Anfang erreicht
     pub before: u64,
+    /// Nur am Ende des Verlaufs
+    #[uniffi(default)]
+    pub now: Option<Meanwhile>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum LimitKind {

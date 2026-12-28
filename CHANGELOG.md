@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Histories name the subagents and the files of each message, and what a session is doing right now. Every subagent has a history of its own
+  (`agent_history`). Computers before 1.4 name none of this, and the history looks as before.
+- `bau/android.sh` also runs on Windows in Git Bash.
+
 ## 1.3.0
 
 - Usage: the limits of the Claude accounts and the tokens of all connected computers.

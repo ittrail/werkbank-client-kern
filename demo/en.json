@@ -59,7 +59,9 @@
     "id": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
     "name": "Moser Joinery",
     "root": "C:\\Projects\\moser-joinery",
-    "dirs": [],
+    "dirs": [
+     "C:\\Projects\\moser-photos"
+    ],
     "hue": 1,
     "mark": "MJ",
     "pinned": false,
@@ -317,7 +319,7 @@
      "startedAt": -32400000,
      "statusAt": -240000
     },
-    "ptyId": "@bbbbbbbbbb~demo-pty-28"
+    "ptyId": "@bbbbbbbbbb~tour-pty"
    },
    {
     "id": "@eeeeeeeeee~demo-2",
@@ -1259,7 +1261,8 @@
     "submit",
     "verbrauch",
     "antworten",
-    "plan"
+    "plan",
+    "agenten"
    ]
   },
   {
@@ -1279,7 +1282,9 @@
     "submit",
     "verbrauch",
     "antworten",
-    "plan"
+    "plan",
+    "agenten",
+    "dateien"
    ],
    "system": "linux"
   },
@@ -1327,15 +1332,121 @@
    "role": "du",
    "text": "",
    "images": 1,
+   "assets": [
+    "@eeeeeeeeee~d2"
+   ],
    "ago": 540000
   },
   {
    "role": "claude",
    "tools": 31,
+   "agents": [
+    {
+     "id": "demo-a1",
+     "title": "Analyse the alarms of the 14th",
+     "type": "general-purpose",
+     "model": "claude-sonnet-5-6",
+     "state": "fertig",
+     "steps": 22,
+     "from": -480000,
+     "to": -180000
+    },
+    {
+     "id": "demo-a2",
+     "title": "Tests for the grouping",
+     "type": "Explore",
+     "model": "claude-opus-5-6",
+     "state": "abgebrochen",
+     "steps": 9,
+     "from": -420000,
+     "to": -379000
+    }
+   ],
+   "assets": [
+    "@eeeeeeeeee~d1",
+    "@eeeeeeeeee~d6",
+    "@eeeeeeeeee~d20"
+   ],
    "text": "Done. Each tower now shows only its latest alarm, and a click unfolds the earlier ones.\n\n| Case | Before | Now |\n|---|---|---|\n| Trip on the 14th | 63 rows | 5 rows |\n| Normal operation | 12 rows | 4 rows |\n\nThe tests pass (`48 passed`). One question is open: should acknowledged alarms disappear after the shift? That depends on how you do the handover.",
    "ago": 0
   }
  ],
+ "working": {
+  "id": "demo-a3",
+  "title": "Check the display in the browser",
+  "type": "general-purpose",
+  "model": "claude-sonnet-5-6",
+  "state": "laeuft",
+  "steps": 7,
+  "from": -180000,
+  "to": 0
+ },
+ "threads": {
+  "demo-a1": [
+   {
+    "role": "du",
+    "text": "Analyse the alarms of the 14th. Read alarm_log from the 14th, 07:10 to 07:14, and group by tower. Change nothing, only report what stands out.",
+    "ago": 480000
+   },
+   {
+    "role": "claude",
+    "tools": 22,
+    "text": "Tower 4 reports the same thing **51 out of 63 times**: wind warning, code 212. The other twelve are spread over five towers.",
+    "agents": [
+     {
+      "id": "demo-a4",
+      "title": "Count acknowledged alarms",
+      "type": "Explore",
+      "model": "claude-haiku-5-5",
+      "state": "fertig",
+      "steps": 4,
+      "from": -360000,
+      "to": -300000
+     }
+    ],
+    "ago": 180000
+   }
+  ],
+  "demo-a4": [
+   {
+    "role": "du",
+    "text": "Count acknowledged alarms. Read alarm_log from the 14th, 07:10 to 07:14, and group by tower. Change nothing, only report what stands out.",
+    "ago": 360000
+   },
+   {
+    "role": "claude",
+    "tools": 4,
+    "text": "Tower 4 reports the same thing **51 out of 63 times**: wind warning, code 212. The other twelve are spread over five towers.",
+    "ago": 300000
+   }
+  ],
+  "demo-a2": [
+   {
+    "role": "du",
+    "text": "Tests for the grouping. Read alarm_log from the 14th, 07:10 to 07:14, and group by tower. Change nothing, only report what stands out.",
+    "ago": 420000
+   },
+   {
+    "role": "claude",
+    "tools": 9,
+    "text": "Tower 4 reports the same thing **51 out of 63 times**: wind warning, code 212. The other twelve are spread over five towers.",
+    "ago": 379000
+   }
+  ],
+  "demo-a3": [
+   {
+    "role": "du",
+    "text": "Check the display in the browser. Read alarm_log from the 14th, 07:10 to 07:14, and group by tower. Change nothing, only report what stands out.",
+    "ago": 180000
+   },
+   {
+    "role": "claude",
+    "tools": 7,
+    "text": "Tower 4 reports the same thing **51 out of 63 times**: wind warning, code 212. The other twelve are spread over five towers.",
+    "ago": 0
+   }
+  ]
+ },
  "screen": "\u001b[38;2;126;140;131m> \u001b[0mgroup the alarms by tower and only show the latest one per tower\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m Let me first look at how the alarms are stored.\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mRead\u001b[0m(server/alarm/store.ts)\r\n  \u001b[38;2;126;140;131m⎿  Read 214 lines\u001b[0m\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mUpdate\u001b[0m(server/alarm/group.ts)\r\n  \u001b[38;2;126;140;131m⎿  Added 38 lines, removed 4\u001b[0m\r\n      \u001b[38;2;126;140;131m12\u001b[0m  export function latestByTower(rows: Alarm[]) {\r\n      \u001b[38;2;140;203;155m13 +  const byTower = new Map<string, Alarm>();\u001b[0m\r\n      \u001b[38;2;140;203;155m14 +  for (const r of rows) {\u001b[0m\r\n      \u001b[38;2;140;203;155m15 +    const seen = byTower.get(r.tower);\u001b[0m\r\n      \u001b[38;2;140;203;155m16 +    if (!seen || r.at > seen.at) byTower.set(r.tower, r);\u001b[0m\r\n      \u001b[38;2;140;203;155m17 +  }\u001b[0m\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mBash\u001b[0m(npm test -- alarm)\r\n  \u001b[38;2;126;140;131m⎿  48 passed, 0 failed\u001b[0m\r\n\r\n\u001b[38;2;233;196;106m✻ Checking the display in the browser … (1m 12s)\u001b[0m\r\n\r\n\u001b[38;2;126;140;131m────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m\r\n> \r\n\u001b[38;2;126;140;131m────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
  "texts": {
   "d6": "# Connecting the wind gauge\n\nThe W120 speaks **Modbus RTU** over RS-485, 19200 baud, even parity.\n\n| Register | Meaning | Unit |\n|---|---|---|\n| 40001 | Wind speed | 0.1 m/s |\n| 40002 | Gust in the last 10 s | 0.1 m/s |\n| 40003 | Direction | degrees |\n\n## Conversion\n\nThe display needs km/h:\n\n```ts\nconst kmh = (raw: number) => (raw / 10) * 3.6;\n```\n\n## Still open\n\n- The site manager decides at which gust the line slows down.\n- The sensor on tower 4 sits in the lee. It reads too low there.\n",

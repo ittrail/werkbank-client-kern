@@ -51,6 +51,18 @@ pub(crate) const WEB_OR_NONE: Shape = Shape::Url { mail: false, empty: true, loo
 pub(crate) const LINK_URL: Shape = Shape::Url { mail: true, empty: false, loose: false };
 const TYPED: Shape = Shape::Url { mail: false, empty: false, loose: true };
 const LONG: Shape = Shape::Text { max: 4_000_000, ok: None, raw: true };
+/// Subagents heißen nur zusammen mit ihrer Sitzung etwas: Ihre Kennung bekommt keinen PC davor
+const fn agent() -> Shape { only(64, |s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))) }
+const AGENTS: Shape = Shape::List(&Shape::Obj(&[
+    f("id", agent()), f("title", text(300)), f("type", text(100)), f("model", text(100)), f("at", TIME), f("until", TIME), f("state", Shape::One(&["fertig", "laeuft", "abgebrochen"])), f("steps", int(0.0, 1e6)),
+]), 200);
+const HISTORY: Shape = Shape::Obj(&[
+    f("turns", Shape::List(&Shape::Obj(&[
+        f("role", Shape::One(&["claude", "du"])), f("text", LONG), f("at", TIME), o("tools", int(0.0, 1e6)), o("images", int(0.0, 1e4)), o("agents", AGENTS), o("assets", Shape::List(&id(Asset), 12)),
+    ]), 20_000)),
+    f("before", int(0.0, 1_125_899_906_842_624.0)),
+    o("now", Shape::Obj(&[f("at", TIME), f("tools", int(0.0, 1e6)), f("agents", AGENTS)])),
+]);
 
 /// Strenges Prüfen hat etwas Unpassendes gefunden
 #[derive(Debug, PartialEq)]
@@ -245,10 +257,9 @@ static ROUTES: &[(&str, Route)] = &[
     ("endExternal", spread(Level::Work, To::Named(Join::List), &[f("", IDS)], IDS)),
     ("terms", spread(Level::View, To::All(Join::List), &[], Shape::List(&TERM, 1000))),
     ("closeTerm", work(&[f("", id(Pty))])),
-    ("history", look(&[f("", id(Session)), o("", int(0.0, 1_125_899_906_842_624.0))], Shape::Obj(&[
-        f("turns", Shape::List(&Shape::Obj(&[f("role", Shape::One(&["claude", "du"])), f("text", LONG), f("at", TIME), o("tools", int(0.0, 1e6)), o("images", int(0.0, 1e4))]), 20_000)),
-        f("before", int(0.0, 1_125_899_906_842_624.0)),
-    ]))),
+    ("history", look(&[f("", id(Session)), o("", int(0.0, 1_125_899_906_842_624.0))], HISTORY)),
+    // Nur für Subagents, die `history` genannt hat: Eine ältere Gegenstelle nennt keine
+    ("agentHistory", look(&[f("", id(Session)), f("", agent()), o("", int(0.0, 1_125_899_906_842_624.0))], HISTORY)),
     ("search", spread(Level::View, To::All(Join::Newest), &[f("", text(1000))], Shape::List(&Shape::Obj(&[f("sessionId", id(Session)), f("text", text(500)), f("at", TIME)]), 200))),
     // exact: Die Wörter stehen genau so hintereinander da. before: history(sessionId, before) endet mit dem Abschnitt, in dem sie stehen
     ("searchAnswers", spread(Level::View, To::All(Join::Best), &[f("", text(1000))], Shape::List(&Shape::Obj(&[f("sessionId", id(Session)), f("text", text(500)), f("at", TIME), f("before", int(0.0, 1_125_899_906_842_624.0)), o("exact", Shape::Flag)]), MOST))),

@@ -39,5 +39,17 @@
   "spot": "You are reading an earlier part.",
   "spotTerm": "To the terminal",
   "spotEnd": "To the end of the history",
-  "spotGone": "This part can no longer be found."
+  "spotGone": "This part can no longer be found.",
+  "working": "Claude is working",
+  "assets": "Files with this message",
+  "agents": "Subagents",
+  "agent": "Subagent",
+  "agentRuns": "running",
+  "agentDone": "done",
+  "agentStopped": "stopped",
+  "agentWorks": "The subagent is working",
+  "agentHistory": "History of the subagent “{name}”",
+  "agentEmpty": "Nothing is stored for this subagent.",
+  "agentBrief": "Task",
+  "seconds": "{n} s"
 }

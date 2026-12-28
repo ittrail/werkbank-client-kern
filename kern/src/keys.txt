@@ -642,7 +642,17 @@ remote.wallUnknown
 remote.whichPc
 remote.youView
 remote.youWork
+session.agent
+session.agentBrief
+session.agentDone
+session.agentEmpty
+session.agentHistory
+session.agentRuns
+session.agentStopped
+session.agentWorks
+session.agents
 session.asNewAgent
+session.assets
 session.bringHere
 session.extern
 session.externBusy
@@ -666,6 +676,7 @@ session.placeholder
 session.promptBack
 session.promptOn
 session.retry
+session.seconds
 session.send
 session.spot
 session.spotEnd
@@ -674,6 +685,7 @@ session.spotTerm
 session.startingSlow
 session.steps
 session.wake
+session.working
 sidebar.collapse
 sidebar.copyPassword
 sidebar.done

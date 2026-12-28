@@ -80,16 +80,48 @@ struct Said {
     tools: u32,
     #[serde(default)]
     images: u32,
+    #[serde(default)]
+    agents: Vec<Helper>,
+    #[serde(default)]
+    assets: Vec<String>,
+}
+/// Ein Subagent. In den Daten heißen seine Zeiten `from` und `to`: Sie stehen relativ zum Ende seiner Sitzung, und `shift` rechnete `at` auf jetzt um
+#[derive(Deserialize, serde::Serialize, Clone)]
+struct Helper {
+    id: String,
+    title: String,
+    r#type: String,
+    model: String,
+    #[serde(rename(deserialize = "from"))]
+    at: i64,
+    #[serde(rename(deserialize = "to"))]
+    until: i64,
+    state: String,
+    steps: u32,
 }
 #[derive(Deserialize)]
 struct Data {
     state: State,
     peers: Vec<WPeer>,
     turns: Vec<Said>,
+    /// Der Subagent, der gerade arbeitet, solange die Sitzung es tut
+    working: Helper,
+    /// Was in den Subagents steht
+    threads: HashMap<String, Vec<Said>>,
     screen: String,
     texts: HashMap<String, String>,
     page: String,
     meeting: String,
+}
+/// Dasselbe Gespräch, mit dem Ende zu dieser Zeit
+fn at_end(t: &Said, at: i64) -> Said {
+    Said { ago: t.ago - at, agents: t.agents.iter().map(|a| moved(a, at)).collect(), ..t.clone() }
+}
+fn moved(a: &Helper, by: i64) -> Helper {
+    Helper { at: a.at + by, until: a.until + by, ..a.clone() }
+}
+fn said(t: &Said, files: bool) -> Value {
+    json!({ "role": t.role, "text": t.text, "at": -t.ago, "tools": t.tools, "images": t.images, "agents": t.agents, "assets": if files { t.assets.as_slice() } else { &[] } })
 }
 /// Zeiten stehen in den Daten relativ zu jetzt
 fn shift(v: &mut Value, now: i64) {
@@ -388,13 +420,13 @@ impl Stage {
     pub fn say(&self, session: &str, you: bool, text: &str, tools: u32) {
         let mut w = lock(&self.world);
         let mut turns = w.said.remove(session).unwrap_or_else(|| self.turns(&w, session));
-        turns.push(Said { role: if you { "du" } else { "claude" }.into(), text: text.into(), ago: -now(), tools, images: 0 });
+        turns.push(Said { role: if you { "du" } else { "claude" }.into(), text: text.into(), ago: -now(), tools, images: 0, agents: Vec::new(), assets: Vec::new() });
         w.said.insert(session.into(), turns);
     }
     /// Verlauf aus der Vorlage; `ago` ist hier der negative Zeitpunkt, damit beides in ein Feld passt
     fn turns(&self, w: &World, session: &str) -> Vec<Said> {
         let Some(s) = w.state.sessions.iter().find(|s| s.id == session) else { return Vec::new() };
-        let mut out: Vec<Said> = self.data.turns.iter().map(|t| Said { ago: t.ago - s.last_activity, text: if t.text.is_empty() { s.last_prompt.clone() } else { t.text.clone() }, ..t.clone() }).collect();
+        let mut out: Vec<Said> = self.data.turns.iter().map(|t| at_end(t, s.last_activity)).map(|t| Said { text: if t.text.is_empty() { s.last_prompt.clone() } else { t.text }, ..t }).collect();
         if self.many && session.ends_with("~demo-1") {
             // Ein Verlauf, wie er nach Wochen aussieht
             let mut long = Vec::with_capacity(2000);
@@ -404,7 +436,7 @@ impl Stage {
                 if i == FAR_BACK {
                     text += self.l("\n\nStütze 9 hat einen **neuen Blitzableiter** bekommen. Das Prüfprotokoll liegt bei den Unterlagen.", "\n\nTower 9 has a **new lightning rod**. The inspection report is with the documents.");
                 }
-                long.push(Said { text: format!("{text}{}", if i % 2 == 0 { format!(" ({})", i / 2 + 1) } else { String::new() }), ago: (1996 - i as i64) * 420_000 + 3_600_000 - s.last_activity, ..t.clone() });
+                long.push(Said { text: format!("{text}{}", if i % 2 == 0 { format!(" ({})", i / 2 + 1) } else { String::new() }), ago: (1996 - i as i64) * 420_000 + 3_600_000 - s.last_activity, agents: Vec::new(), assets: Vec::new(), ..t.clone() });
             }
             long.append(&mut out);
             out = long;
@@ -480,7 +512,7 @@ impl Stage {
         let (a, b) = (args(v, 0), args(v, 1));
         let mut world = lock(&self.world);
         let w = &mut *world;
-        let read = matches!(method, "history" | "assetText" | "meetingText" | "assetFile" | "cwds" | "terms" | "search" | "searchAnswers");
+        let read = matches!(method, "history" | "agentHistory" | "assetText" | "meetingText" | "assetFile" | "cwds" | "terms" | "search" | "searchAnswers");
         let o = &v[0];
         let to = [&a, &field(o, "sessionId"), &field(o, "projectId"), &field(o, "id"), &field(o, "root"), &strings(o).first().cloned().unwrap_or_default()].into_iter().find(|x| !l::peer_of(x).is_empty()).cloned().unwrap_or_default();
         if !to.is_empty() {
@@ -547,8 +579,18 @@ impl Stage {
                 let all = w.said.get(&a).cloned().unwrap_or_else(|| self.turns(w, &a));
                 let end = v[1].as_u64().map_or(all.len(), |n| (n as usize).min(all.len()));
                 let from = end.saturating_sub(60);
-                let turns: Vec<Value> = all[from..end].iter().map(|t| json!({ "role": t.role, "text": t.text, "at": -t.ago, "tools": t.tools, "images": t.images })).collect();
-                json!({ "turns": turns, "before": from })
+                let (s, first) = (w.state.sessions.iter().find(|s| s.id == a), w.state.projects.first().map(|p| p.id.as_str()));
+                // Die Dateien gehören zum ersten Projekt, die anderen Verläufe sind nur nachgemacht
+                let turns: Vec<Value> = all[from..end].iter().map(|t| said(t, s.is_some_and(|s| Some(s.project_id.as_str()) == first))).collect();
+                // Was gerade geschieht, steht nur am Ende
+                let busy = end == all.len() && s.is_some_and(|s| s.live.as_ref().is_some_and(|l| l.status == LiveStatus::Busy));
+                if busy { json!({ "turns": turns, "before": from, "now": { "at": now() - 40_000, "tools": 3, "agents": [moved(&self.data.working, now())] } }) } else { json!({ "turns": turns, "before": from }) }
+            }
+            "agentHistory" => {
+                let done = w.state.sessions.iter().find(|s| s.id == a && b != self.data.working.id);
+                let at = done.map_or_else(now, |s| s.last_activity);
+                let turns: Vec<Value> = self.data.threads.get(&b).into_iter().flatten().map(|t| said(&at_end(t, at), false)).collect();
+                json!({ "turns": turns, "before": 0 })
             }
             "search" => {
                 let words: Vec<String> = a.to_lowercase().split_whitespace().map(String::from).collect();
@@ -1444,7 +1486,7 @@ mod tests {
                 (Value::Object(a), Value::Object(b)) => b.iter().for_each(|(k, v)| walk(a.get(k).unwrap_or(&Value::Null), v, k, same)),
                 (Value::Array(a), Value::Array(b)) => b.iter().enumerate().for_each(|(i, v)| walk(a.get(i).unwrap_or(&Value::Null), v, key, same)),
                 // Kennungen und Wörter des Protokolls bekommt niemand zu sehen
-                (Value::String(a), Value::String(b)) if a == b && !b.starts_with('@') && !matches!(key, "peer" | "on" | "plan" | "level" | "projects" | "status" | "where" | "reason" | "kind" | "by" | "waitingFor" | "file" | "transcript" | "color" | "icon" | "system" | "proxy" | "id" | "key" | "time" | "repeat" | "result" | "k" | "can") => same.push(b.clone()),
+                (Value::String(a), Value::String(b)) if a == b && !b.starts_with('@') && !matches!(key, "peer" | "on" | "plan" | "level" | "projects" | "status" | "where" | "reason" | "kind" | "by" | "waitingFor" | "file" | "transcript" | "color" | "icon" | "system" | "proxy" | "id" | "key" | "time" | "repeat" | "result" | "k" | "can" | "type" | "model" | "state") => same.push(b.clone()),
                 _ => {}
             }
         }
@@ -1454,6 +1496,29 @@ mod tests {
         same.sort_unstable();
         same.dedup();
         assert_eq!(same, ["claude", "dev", "node.exe", "npm run dev"]);
+    }
+    /// Subagents und Dateien stehen an ihrer Antwort, der arbeitende am Ende, und jeder lässt sich aufklappen
+    #[test]
+    fn subagents_im_verlauf() {
+        use crate::{AgentStatus, Author};
+        let (c, id) = (client("de", ""), "@eeeeeeeeee~demo-1".to_string());
+        let h = rt().block_on(c.history(id.clone(), None)).unwrap();
+        let last = h.turns.last().unwrap();
+        assert_eq!(last.agents.iter().map(|a| (a.title.as_str(), a.status, a.model.as_str())).collect::<Vec<_>>(), [("Meldungen vom 14. auswerten", AgentStatus::Done, "Sonnet 5.6"), ("Tests für die Gruppierung", AgentStatus::Stopped, "Opus 5.6")]);
+        assert!(last.agents.iter().all(|a| a.at < a.until && a.until < last.at), "sie liefen vor der Antwort");
+        assert_eq!(last.assets.len(), 3);
+        assert!(last.assets.iter().all(|x| c.asset(x.clone()).is_some()), "die Dateien gibt es");
+        let now = h.now.expect("sie arbeitet gerade");
+        assert_eq!((now.agents.len(), now.agents[0].status), (1, AgentStatus::Running));
+        for a in last.agents.iter().chain(&now.agents) {
+            let t = rt().block_on(c.agent_history(id.clone(), a.id.clone(), None)).unwrap();
+            assert_eq!((t.turns[0].by, t.turns.len(), t.before), (Author::You, 2, 0), "{}", a.title);
+            assert!(t.turns[0].at <= t.turns[1].at && (t.turns[0].at - a.at).abs() < 5000, "Zeiten von {}", a.title);
+        }
+        // Einer, den ein Subagent selbst gestartet hat, und einer, den es nicht gibt
+        let inner = rt().block_on(c.agent_history(id.clone(), last.agents[0].id.clone(), None)).unwrap().turns[1].agents[0].id.clone();
+        assert_eq!(rt().block_on(c.agent_history(id.clone(), inner, None)).unwrap().turns.len(), 2);
+        assert!(rt().block_on(c.agent_history(id, "gibt-es-nicht".into(), None)).unwrap().turns.is_empty());
     }
     fn client(lang: &str, scene: &str) -> Arc<crate::Client> {
         crate::Client::demo(lang.into(), scene.into(), std::env::temp_dir().join(format!("wb-demo-{}", crate::random_hex(6))).to_string_lossy().into_owned(), Arc::new(Lost::default()))

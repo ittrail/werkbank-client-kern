@@ -39,5 +39,17 @@
   "spot": "Du liest eine frühere Stelle.",
   "spotTerm": "Zum Terminal",
   "spotEnd": "Zum Ende des Verlaufs",
-  "spotGone": "Diese Stelle ist nicht mehr zu finden."
+  "spotGone": "Diese Stelle ist nicht mehr zu finden.",
+  "working": "Claude arbeitet",
+  "assets": "Dateien zu dieser Nachricht",
+  "agents": "Subagents",
+  "agent": "Subagent",
+  "agentRuns": "läuft",
+  "agentDone": "fertig",
+  "agentStopped": "abgebrochen",
+  "agentWorks": "Der Subagent arbeitet",
+  "agentHistory": "Verlauf des Subagents „{name}“",
+  "agentEmpty": "Von diesem Subagent ist nichts gespeichert.",
+  "agentBrief": "Auftrag",
+  "seconds": "{n} s"
 }

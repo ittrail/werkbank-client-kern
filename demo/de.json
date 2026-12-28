@@ -59,7 +59,9 @@
     "id": "@eeeeeeeeee~c:\\projects\\tischlerei-moser",
     "name": "Tischlerei Moser",
     "root": "C:\\Projects\\tischlerei-moser",
-    "dirs": [],
+    "dirs": [
+     "C:\\Projects\\moser-fotos"
+    ],
     "hue": 1,
     "mark": "TM",
     "pinned": false,
@@ -317,7 +319,7 @@
      "startedAt": -32400000,
      "statusAt": -240000
     },
-    "ptyId": "@bbbbbbbbbb~demo-pty-28"
+    "ptyId": "@bbbbbbbbbb~tour-pty"
    },
    {
     "id": "@eeeeeeeeee~demo-2",
@@ -1259,7 +1261,8 @@
     "submit",
     "verbrauch",
     "antworten",
-    "plan"
+    "plan",
+    "agenten"
    ]
   },
   {
@@ -1279,7 +1282,9 @@
     "submit",
     "verbrauch",
     "antworten",
-    "plan"
+    "plan",
+    "agenten",
+    "dateien"
    ],
    "system": "linux"
   },
@@ -1327,15 +1332,121 @@
    "role": "du",
    "text": "",
    "images": 1,
+   "assets": [
+    "@eeeeeeeeee~d2"
+   ],
    "ago": 540000
   },
   {
    "role": "claude",
    "tools": 31,
+   "agents": [
+    {
+     "id": "demo-a1",
+     "title": "Meldungen vom 14. auswerten",
+     "type": "general-purpose",
+     "model": "claude-sonnet-5-6",
+     "state": "fertig",
+     "steps": 22,
+     "from": -480000,
+     "to": -180000
+    },
+    {
+     "id": "demo-a2",
+     "title": "Tests für die Gruppierung",
+     "type": "Explore",
+     "model": "claude-opus-5-6",
+     "state": "abgebrochen",
+     "steps": 9,
+     "from": -420000,
+     "to": -379000
+    }
+   ],
+   "assets": [
+    "@eeeeeeeeee~d1",
+    "@eeeeeeeeee~d6",
+    "@eeeeeeeeee~d20"
+   ],
    "text": "Erledigt. Pro Stütze steht jetzt nur die letzte Meldung, ein Klick klappt die früheren auf.\n\n| Fall | Vorher | Jetzt |\n|---|---|---|\n| Auslösung am 14. | 63 Zeilen | 5 Zeilen |\n| Normaler Betrieb | 12 Zeilen | 4 Zeilen |\n\nDie Tests laufen durch (`48 bestanden`). Offen ist, ob quittierte Meldungen nach der Schicht verschwinden sollen. Das hängt davon ab, wie ihr die Übergabe macht.",
    "ago": 0
   }
  ],
+ "working": {
+  "id": "demo-a3",
+  "title": "Anzeige im Browser prüfen",
+  "type": "general-purpose",
+  "model": "claude-sonnet-5-6",
+  "state": "laeuft",
+  "steps": 7,
+  "from": -180000,
+  "to": 0
+ },
+ "threads": {
+  "demo-a1": [
+   {
+    "role": "du",
+    "text": "Meldungen vom 14. auswerten. Lies dazu alarm_log vom 14., 07:10 bis 07:14, und gruppiere nach Stütze. Ändere nichts, berichte nur, was dir auffällt.",
+    "ago": 480000
+   },
+   {
+    "role": "claude",
+    "tools": 22,
+    "text": "Stütze 4 meldet **51 von 63 Mal** dasselbe: Windwarnung, Code 212. Die übrigen zwölf verteilen sich auf fünf Stützen.",
+    "agents": [
+     {
+      "id": "demo-a4",
+      "title": "Quittierte Meldungen zählen",
+      "type": "Explore",
+      "model": "claude-haiku-5-5",
+      "state": "fertig",
+      "steps": 4,
+      "from": -360000,
+      "to": -300000
+     }
+    ],
+    "ago": 180000
+   }
+  ],
+  "demo-a4": [
+   {
+    "role": "du",
+    "text": "Quittierte Meldungen zählen. Lies dazu alarm_log vom 14., 07:10 bis 07:14, und gruppiere nach Stütze. Ändere nichts, berichte nur, was dir auffällt.",
+    "ago": 360000
+   },
+   {
+    "role": "claude",
+    "tools": 4,
+    "text": "Stütze 4 meldet **51 von 63 Mal** dasselbe: Windwarnung, Code 212. Die übrigen zwölf verteilen sich auf fünf Stützen.",
+    "ago": 300000
+   }
+  ],
+  "demo-a2": [
+   {
+    "role": "du",
+    "text": "Tests für die Gruppierung. Lies dazu alarm_log vom 14., 07:10 bis 07:14, und gruppiere nach Stütze. Ändere nichts, berichte nur, was dir auffällt.",
+    "ago": 420000
+   },
+   {
+    "role": "claude",
+    "tools": 9,
+    "text": "Stütze 4 meldet **51 von 63 Mal** dasselbe: Windwarnung, Code 212. Die übrigen zwölf verteilen sich auf fünf Stützen.",
+    "ago": 379000
+   }
+  ],
+  "demo-a3": [
+   {
+    "role": "du",
+    "text": "Anzeige im Browser prüfen. Lies dazu alarm_log vom 14., 07:10 bis 07:14, und gruppiere nach Stütze. Ändere nichts, berichte nur, was dir auffällt.",
+    "ago": 180000
+   },
+   {
+    "role": "claude",
+    "tools": 7,
+    "text": "Stütze 4 meldet **51 von 63 Mal** dasselbe: Windwarnung, Code 212. Die übrigen zwölf verteilen sich auf fünf Stützen.",
+    "ago": 0
+   }
+  ]
+ },
  "screen": "\u001b[38;2;126;140;131m> \u001b[0mgruppier die störmeldungen nach stütze und zeig pro stütze nur die letzte\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m Ich schaue mir zuerst an, wie die Meldungen gespeichert werden.\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mRead\u001b[0m(server/alarm/store.ts)\r\n  \u001b[38;2;126;140;131m⎿  214 Zeilen gelesen\u001b[0m\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mUpdate\u001b[0m(server/alarm/group.ts)\r\n  \u001b[38;2;126;140;131m⎿  38 Zeilen dazu, 4 entfernt\u001b[0m\r\n      \u001b[38;2;126;140;131m12\u001b[0m  export function latestByTower(rows: Alarm[]) {\r\n      \u001b[38;2;140;203;155m13 +  const byTower = new Map<string, Alarm>();\u001b[0m\r\n      \u001b[38;2;140;203;155m14 +  for (const r of rows) {\u001b[0m\r\n      \u001b[38;2;140;203;155m15 +    const seen = byTower.get(r.tower);\u001b[0m\r\n      \u001b[38;2;140;203;155m16 +    if (!seen || r.at > seen.at) byTower.set(r.tower, r);\u001b[0m\r\n      \u001b[38;2;140;203;155m17 +  }\u001b[0m\r\n\r\n\u001b[38;2;140;203;155m●\u001b[0m \u001b[1mBash\u001b[0m(npm test -- alarm)\r\n  \u001b[38;2;126;140;131m⎿  48 bestanden, 0 fehlgeschlagen\u001b[0m\r\n\r\n\u001b[38;2;233;196;106m✻ Prüfe die Anzeige im Browser … (1m 12s)\u001b[0m\r\n\r\n\u001b[38;2;126;140;131m────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m\r\n> \r\n\u001b[38;2;126;140;131m────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
  "texts": {
   "d6": "# Windmesser anbinden\n\nDer W120 spricht **Modbus RTU** über RS-485, 19200 Baud, gerade Parität.\n\n| Register | Bedeutung | Einheit |\n|---|---|---|\n| 40001 | Windgeschwindigkeit | 0,1 m/s |\n| 40002 | Böe der letzten 10 s | 0,1 m/s |\n| 40003 | Richtung | Grad |\n\n## Umrechnung\n\nDie Anzeige braucht km/h:\n\n```ts\nconst kmh = (raw: number) => (raw / 10) * 3.6;\n```\n\n## Noch offen\n\n- Ab welcher Böe die Bahn langsamer fährt, legt die Betriebsleitung fest.\n- Der Sensor an Stütze 4 hängt im Lee. Dort zeigt er zu wenig.\n",

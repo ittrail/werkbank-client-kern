@@ -8,12 +8,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const here = path.resolve(import.meta.dirname, '..'), desk = path.resolve(process.argv[2] ?? path.join(here, '../werkbank')), out = path.join(here, 'demo');
-const CAN = ['submit', 'verbrauch', 'antworten', 'plan'], NOW = 1_800_000_000_000, TIMES = new Set(['lastActivity', 'createdAt', 'at', 'startedAt', 'statusAt', 'since', 'lastSeen', 'resets']);
+const CAN = ['submit', 'verbrauch', 'antworten', 'plan', 'agenten'], NOW = 1_800_000_000_000, TIMES = new Set(['lastActivity', 'createdAt', 'at', 'startedAt', 'statusAt', 'since', 'lastSeen', 'resets']);
 const strip = (f) => stripTypeScriptTypes(readFileSync(path.join(desk, 'src', f), 'utf8')).replace(/^import .*$/gm, '');
 // demo.ts läuft sonst im Browser und fragt nach Adresse und Sprache
 const work = mkdtempSync(path.join(tmpdir(), 'wb-demo-')), file = path.join(work, 'demo.mjs');
-writeFileSync(file, `const msg = (k, p) => ({ k, p });\n${['shared/peer.ts', 'shared/plan.ts', 'shared/suche.ts', 'renderer/demo.ts'].map(strip).join('\n')}\nexport { st, turns, screen, peers };`);
-Date.now = () => NOW;
+writeFileSync(file, `const msg = (k, p) => ({ k, p });\n${['shared/peer.ts', 'shared/plan.ts', 'shared/suche.ts', 'renderer/demo.ts'].map(strip).join('\n')}\nexport { st, turns, screen, peers, working };`);
+Date.now = () => NOW; globalThis.window = {};
 
 const relative = (v) => (Array.isArray(v) ? v.map(relative) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, TIMES.has(k) ? x - NOW : relative(x)])) : v);
 
@@ -30,7 +30,7 @@ const english = (v) => (Array.isArray(v) ? v.map(english) : v && typeof v === 'o
 
 for (const lang of ['de', 'en']) {
   globalThis.location = { search: `?lang=${lang}`, href: 'http://demo/' };
-  const { st, turns, screen, peers } = await import(`${pathToFileURL(file)}?${lang}`), l = (de, en) => (lang === 'de' ? de : en);
+  const { st, turns, screen, peers, working, demoApi } = await import(`${pathToFileURL(file)}?${lang}`), l = (de, en) => (lang === 'de' ? de : en);
   const EVA = 'e'.repeat(52), own = (id) => (id && !id.startsWith('@') ? `@${EVA.slice(0, 10)}~${id}` : id);
   const mine = (x) => { const y = { ...x, id: own(x.id) }; for (const k of ['projectId', 'sessionId', 'ptyId']) if (y[k] !== undefined) y[k] = own(y[k]); return y; };
   const projects = st.projects.map((p) => (p.peer ? p : { ...mine(p), peer: EVA, level: 'arbeiten', offline: false }));
@@ -44,11 +44,17 @@ for (const lang of ['de', 'en']) {
     return y;
   });
   const P = (id) => projects.find((p) => p.id.endsWith(id)).id, first = projects[0];
-  const assets = [...st.assets.map(mine),
+  // Was es am Handy nicht zu sehen gibt, die 3D-Modelle und ihre Nachbarn, bleibt am Desktop
+  const assets = [...st.assets.filter((a) => !/^d(1[6-9]|20)$/.test(a.id)).map(mine),
     { id: own('d20'), projectId: first.id, name: l('Windlast nach Stütze.html', 'Wind load by tower.html'), path: `${first.root}\\${l('Windlast nach Stütze.html', 'Wind load by tower.html')}`, kind: 'html', by: 'claude', at: NOW - 35 * 60_000, size: 2_900 },
   ].sort((a, b) => b.at - a.at);
   const sites = st.sitebin.map(mine), meetings = st.meetings.map((m) => ({ ...mine(m), audio: m.audio.map((a) => ({ ...a, file: a.file.replace('.mp3', '.wav') })) }));
-  const template = turns({ ...st.sessions[0], lastActivity: NOW }).map((t, i) => ({ ...t, ago: NOW - t.at, at: undefined, text: i === 2 ? '' : t.text }));
+  // Kern und Apps kennen sie als Helper: from und to zählen ab dem Ende der Sitzung
+  const helper = ({ at, until, ...a }) => ({ ...a, from: at - NOW, to: until - NOW }), said = (t) => ({ ...t, ago: NOW - t.at, at: undefined, agents: t.agents?.map(helper), assets: t.assets?.filter((id) => assets.some((a) => a.id === own(id))).map(own) });
+  const session = { ...st.sessions[0], lastActivity: NOW }, talk = turns(session), template = talk.map((t, i) => ({ ...said(t), text: i === 2 ? '' : t.text }));
+  st.sessions[0].lastActivity = NOW;
+  const threads = {}, dig = async (a) => { if (threads[a.id]) return; const h = await demoApi.agentHistory(st.sessions[0].id, a.id); threads[a.id] = h.turns.map(said); for (const b of h.turns.flatMap((t) => t.agents ?? [])) await dig(b); };
+  for (const a of [...talk.flatMap((t) => t.agents ?? []), working(session)]) await dig(a);
   const texts = {
     d6: l('# Windmesser anbinden\n\nDer W120 spricht **Modbus RTU** über RS-485, 19200 Baud, gerade Parität.\n\n| Register | Bedeutung | Einheit |\n|---|---|---|\n| 40001 | Windgeschwindigkeit | 0,1 m/s |\n| 40002 | Böe der letzten 10 s | 0,1 m/s |\n| 40003 | Richtung | Grad |\n\n## Umrechnung\n\nDie Anzeige braucht km/h:\n\n```ts\nconst kmh = (raw: number) => (raw / 10) * 3.6;\n```\n\n## Noch offen\n\n- Ab welcher Böe die Bahn langsamer fährt, legt die Betriebsleitung fest.\n- Der Sensor an Stütze 4 hängt im Lee. Dort zeigt er zu wenig.\n',
       '# Connecting the wind gauge\n\nThe W120 speaks **Modbus RTU** over RS-485, 19200 baud, even parity.\n\n| Register | Meaning | Unit |\n|---|---|---|\n| 40001 | Wind speed | 0.1 m/s |\n| 40002 | Gust in the last 10 s | 0.1 m/s |\n| 40003 | Direction | degrees |\n\n## Conversion\n\nThe display needs km/h:\n\n```ts\nconst kmh = (raw: number) => (raw / 10) * 3.6;\n```\n\n## Still open\n\n- The site manager decides at which gust the line slows down.\n- The sensor on tower 4 sits in the lee. It reads too low there.\n'),
@@ -66,8 +72,8 @@ for (const lang of ['de', 'en']) {
       // Wann sie das nächste Mal dran sind, rechnet der Kern aus: Es hängt an der Ortszeit
       plans: st.plans.map((p) => ({ ...mine(p), next: 0, runs: p.runs.map((r) => (r.sessionId ? { ...r, sessionId: own(r.sessionId) } : r)) })),
       accounts: st.accounts.map((a) => ({ ...a, on: a.on.map((id) => id || EVA) })) },
-    peers: [eva, ...peers.map(plain)], turns: template, screen, texts, page,
-    meeting: await (await import(`${pathToFileURL(file)}?${lang}`)).demoApi.meetingText('m1'),
+    peers: [eva, ...peers.map(plain)], turns: template, working: helper(working(session)), threads, screen, texts, page,
+    meeting: await demoApi.meetingText('m1'),
   })));
   if (!data.state.projects.some((p) => p.id.endsWith('~/srv/fuhrpark'))) throw new Error('Der Büro-PC hat kein Projekt unter Linux mehr');
   if (!data.state.projects.some((p) => p.id === P('tischlerei-moser'))) throw new Error('demo.ts hat sich geändert, hier nachziehen');

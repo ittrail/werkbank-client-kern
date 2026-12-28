@@ -639,12 +639,12 @@ impl Client {
     pub async fn history(&self, session: String, before: Option<u64>) -> Result<History, Fail> {
         let (engine, args) = (self.core.engine.clone(), before.map_or_else(|| json!([session]), |b| json!([session, b])));
         // Lange Verläufe zu zerlegen dauert: nicht auf dem Thread der App
-        while_wanted(async move {
-            let h: WHistory = parse(engine.call("history", args).await?)?;
-            let turn = |t: WTurn| Turn { by: author(&t.role), text: t.text, at: t.at as i64, tools: t.tools, images: t.images };
-            Ok(History { turns: h.turns.into_iter().map(turn).collect(), before: h.before as u64 })
-        })
-        .await
+        while_wanted(async move { Ok(parse::<WHistory>(engine.call("history", args).await?)?.into()) }).await
+    }
+    /// Der Verlauf eines Subagents, den `history` genannt hat: zuerst sein Auftrag (`by` = You), dann was er geantwortet hat
+    pub async fn agent_history(&self, session: String, agent: String, before: Option<u64>) -> Result<History, Fail> {
+        let (engine, args) = (self.core.engine.clone(), before.map_or_else(|| json!([session, agent]), |b| json!([session, agent, b])));
+        while_wanted(async move { Ok(parse::<WHistory>(engine.call("agentHistory", args).await?)?.into()) }).await
     }
     /// Sucht auf allen verbundenen PCs in allem, was man je geschrieben hat
     pub async fn search(&self, query: String) -> Result<Vec<SearchHit>, Fail> {
@@ -908,11 +908,54 @@ struct WTurn {
     tools: u32,
     #[serde(default)]
     images: u32,
+    #[serde(default)]
+    agents: Vec<WAgent>,
+    #[serde(default)]
+    assets: Vec<String>,
+}
+#[derive(Deserialize)]
+struct WAgent {
+    id: String,
+    title: String,
+    #[serde(rename = "type")]
+    kind: String,
+    model: String,
+    at: f64,
+    until: f64,
+    state: String,
+    steps: u32,
+}
+#[derive(Deserialize)]
+struct WNow {
+    at: f64,
+    tools: u32,
+    agents: Vec<WAgent>,
 }
 #[derive(Deserialize)]
 struct WHistory {
     turns: Vec<WTurn>,
     before: f64,
+    #[serde(default)]
+    now: Option<WNow>,
+}
+impl From<WAgent> for AgentRun {
+    fn from(a: WAgent) -> Self {
+        let status = match a.state.as_str() {
+            "laeuft" => AgentStatus::Running,
+            "abgebrochen" => AgentStatus::Stopped,
+            _ => AgentStatus::Done,
+        };
+        let title = if a.title.is_empty() { a.kind.clone() } else { a.title };
+        let model = if a.model.is_empty() { String::new() } else { crate::usage::model_name(&a.model) };
+        AgentRun { id: a.id, title, kind: a.kind, model, at: a.at as i64, until: a.until as i64, status, steps: a.steps }
+    }
+}
+impl From<WHistory> for History {
+    fn from(h: WHistory) -> Self {
+        let all = |l: Vec<WAgent>| l.into_iter().map(AgentRun::from).collect::<Vec<_>>();
+        let turn = |t: WTurn| Turn { by: author(&t.role), text: t.text, at: t.at as i64, tools: t.tools, images: t.images, agents: all(t.agents), assets: t.assets };
+        History { turns: h.turns.into_iter().map(turn).collect(), before: h.before as u64, now: h.now.map(|n| Meanwhile { at: n.at as i64, tools: n.tools, agents: all(n.agents) }) }
+    }
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

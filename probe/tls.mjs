@@ -5,6 +5,7 @@
 //   falsch      gültig, aber für einen anderen Namen
 //   fremd       gültig und mit richtigem Namen, aber von einer zweiten Prüfstelle, die niemand kennt
 // SIGUSR2 lässt „gut“ ablaufen und beim nächsten Mal wieder gelten: So sieht es aus, wenn vor dem Proxy jemand das Erneuern vergisst.
+// Unter Windows gibt es dieses Signal nicht. Wer das Skript aus Node mit „ipc“ startet, schickt stattdessen irgendeine Nachricht; es endet, wenn er die Leitung schließt.
 // In den Ordner kommen private Schlüssel. Er gehört außerhalb jedes Repos und wird vorher und am Ende gelöscht; einen, der nicht von hier stammt, rührt das Skript nicht an.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -48,6 +49,7 @@ for (const [name, c] of Object.entries(certs)) {
   out[name] = s.address().port;
 }
 let old = false;
-process.on('SIGUSR2', () => { old = !old; servers.gut.setSecureContext(certs[old ? 'abgelaufen' : 'gut']); });
-for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); });
+const turn = () => { old = !old; servers.gut.setSecureContext(certs[old ? 'abgelaufen' : 'gut']); }, end = () => { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); };
+process.on('SIGUSR2', turn); process.on('message', turn); process.once('disconnect', end);
+for (const s of ['SIGINT', 'SIGTERM']) process.once(s, end);
 console.log(JSON.stringify(out));
